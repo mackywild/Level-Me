@@ -10,6 +10,7 @@ import 'package:level_me/world/abyss_approved_skill_catalog.dart';
 import 'package:level_me/world/abyss_equipment.dart';
 import 'package:level_me/world/abyss_inventory.dart';
 import 'package:level_me/world/abyss_master.dart';
+import 'package:level_me/world/abyss_relic_trigger_runtime.dart';
 import 'package:level_me/world/world_catalog.dart';
 import 'package:level_me/world/world_engine.dart';
 
@@ -131,6 +132,25 @@ void main(){
   final disabled=AppController(LocalStore(directory:dir),equipmentCatalog:master.equipment,summonCatalog:master.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,clockMs:()=>now);
   addTearDown(disabled.dispose);await expectLater(disabled.initialize(),throwsFormatException);
   expect(await file.readAsString(),saved);
+ });
+ test('Q131: 正式魂の収奪Lv10の固定乱数1000勝、基礎0/再戦・費用差引',(){
+  final engine=WorldEngine(seedRandom:Random(112));
+  final stats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);
+  final snapshot=RelicEffectSnapshot.resolve(relic,[RelicSkillContribution(skillId:'equipment_relic_skill:victory_life_reward',level:10)]);
+  var success=0;
+  for(var i=0;i<1000;i++){
+   final w=WorldState(cleared:{'p01_main','p01_hunt'},hp:stats.hp,physical:stats.physicalMax,magic:stats.magicMax,hpAt:start,energyAt:start);
+   engine.start(w,stats,'p01_hunt',start,trialRelicEffects:snapshot);
+   final b=w.battle!;
+   engine.act(w,WorldCommand.claw,b.id,b.turn,start);
+   expect(w.battle,isNull);
+   expect(w.physical,stats.physicalMax-4);
+   expect(w.lifespan,anyOf(BigInt.zero,BigInt.from(3)));
+   if(w.lifespan==BigInt.from(3))success++;
+   expect(w.gold,15);expect(w.supplyTickets,0);
+  }
+  // Wide fixed-seed statistical regression, not a guaranteed player outcome.
+  expect(success,inInclusiveRange(60,140));
  });
  test('Q128: Controller勝利素材の保存前障害・再起動・重複要求拒否',()async{
   final dir=await Directory.systemTemp.createTemp('approved-reward-');addTearDown(()=>dir.delete(recursive:true));

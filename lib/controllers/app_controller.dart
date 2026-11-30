@@ -49,6 +49,7 @@ class AppController extends ChangeNotifier {
   final battle=state.world.battle;
   if(battle!=null)battle.validateRelicDefinition(_equippedRelicEffects(state.inventory));
   if(battle!=null){
+   if(battle.executionVersion==14&&_exEquipmentPolicy?.enableMixedManualRelic!=true)throw const FormatException('Mixed EX relic policy missing');
    if(_exEquipmentPolicy==null&&battle.exAttacks.isNotEmpty)throw const FormatException('EX battle policy missing');
    _exEquipmentPolicy?.validateBattle(state.inventory,battle);
   }
@@ -568,7 +569,7 @@ class AppController extends ChangeNotifier {
   _skillCatalog.validateProgress(working.world,working.skills);
   final effects=_battleEquipmentEffects(working);
   final attacks=_exEquipmentPolicy?.battleAttacks(working.inventory,effects?.cooldown??0);
-  worldEngine.start(working.world,_baseWorldStatsFor(working),id,_nowMs,activeSkills:_skillCatalog.snapshot(working.skills),lifeRewardBonuses:_skillCatalog.rewardSnapshot(working.skills),equipmentEffects:effects,exAttacks:attacks??const [],trialRelicEffects:_equippedRelicEffects(working.inventory));
+  worldEngine.start(working.world,_baseWorldStatsFor(working),id,_nowMs,activeSkills:_skillCatalog.snapshot(working.skills),lifeRewardBonuses:_skillCatalog.rewardSnapshot(working.skills),equipmentEffects:effects,exAttacks:attacks??const [],trialRelicEffects:_equippedRelicEffects(working.inventory),allowMixedRelicEx:_exEquipmentPolicy?.enableMixedManualRelic==true);
   if(_relicSkillMaster!=null)_validateEquipment(working);
   await _store.save(working);
   _state=working;

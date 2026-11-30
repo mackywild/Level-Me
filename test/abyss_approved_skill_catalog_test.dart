@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:level_me/world/abyss_approved_skill_catalog.dart';
 import 'package:level_me/world/abyss_equipment_effects.dart';
 import 'package:level_me/world/abyss_equipment_enhancement_draw.dart';
-import 'package:level_me/world/abyss_equipment_skill_master.dart';
 import 'package:level_me/world/abyss_equipment_skill_pool.dart';
 import 'package:level_me/world/abyss_equipment_skill_policy.dart';
 import 'package:level_me/world/abyss_inventory.dart';

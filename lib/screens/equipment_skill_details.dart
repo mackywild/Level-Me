@@ -7,6 +7,7 @@ import '../world/abyss_equipment_skill_pool.dart';
 import '../world/abyss_equipment_effects.dart';
 import '../world/abyss_ex_equipment_master.dart';
 import 'ex_skill_slots.dart';
+import 'relic_skill_details.dart';
 
 /// 保存済み結果だけを表示する。抽選・履歴生成・書き込みは行わない。
 class EquipmentSkillDetails extends StatelessWidget {
@@ -97,7 +98,9 @@ class EquipmentSkillDetails extends StatelessWidget {
      const Text('EXランダム枠',style:TextStyle(fontWeight:FontWeight.bold)),
     ],
    ],
-   if(milestones.isEmpty&&current.rarity!=EquipmentRarity.ex)const Text('スキル付与枠なし')
+   if(current.slot==EquipmentSlot.relic&&current.rarity!=EquipmentRarity.ex)
+    RelicSkillDetails(controller:controller,item:current)
+   else if(milestones.isEmpty&&current.rarity!=EquipmentRarity.ex)const Text('スキル付与枠なし')
    else if(milestones.isNotEmpty)...[
     Text('確定済み ${grants.length} / ${milestones.length} 枠'),
     if(!active)const Text('装備スキル機能未有効化'),

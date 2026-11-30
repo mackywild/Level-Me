@@ -135,6 +135,7 @@ class RelicRecoveryBattleRuntime {
  static bool requiresExpanded(RelicEffectSnapshot snapshot)=>snapshot.effects.keys.any((e)=>e==RelicEffect.lowHpAttack||e==RelicEffect.statusCleanse||e==RelicEffect.lethalSurvival||e==RelicEffect.victoryLifeReward);
  final RelicTriggerRuntime _runtime;
  final ({int physical,int magic})? baseAttack;
+ Map<RelicEffect,RelicResolvedEffect> get effects=>_runtime.snapshot.effects;
  bool get expanded=>requiresExpanded(_runtime.snapshot);
  bool get hasVictoryReward=>_runtime.snapshot.effects.containsKey(RelicEffect.victoryLifeReward);
  int get version=>hasVictoryReward?3:expanded?2:1;

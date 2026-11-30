@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/app_controller.dart';
 import 'equipment_skill_details.dart';
+import 'relic_skill_details.dart';
 import '../world/abyss_inventory.dart';
 
 class AbyssForgeScreen extends StatefulWidget {
@@ -64,6 +65,7 @@ class _AbyssForgeScreenState extends State<AbyssForgeScreen>{
          Text('${c.summonRewardName(cost.key)}：${state.inventory.stacks[cost.key]??0} / ${cost.value}'),
         Text('消費G：${exRecipe.gold}'),
        ],
+       if(item.slot==EquipmentSlot.relic&&item.rarity!=EquipmentRarity.ex)RelicForgeSummary(controller:c,item:item),
        if(reason!=null)Text(reason),
        TextButton(onPressed:()=>EquipmentSkillDetails.show(context,c,item),child:const Text('スキル詳細')),
        FilledButton(onPressed:_busy||c.inventoryBusy||reason!=null?null:()=>_enhance(item.id,level,generation),child:Text(level>=20?'最大強化済み':'強化 +${level+1}')),

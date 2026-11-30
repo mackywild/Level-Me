@@ -53,7 +53,7 @@ class AbyssApprovedEconomy {
   final e=battle.encounter;
   if(e.main||e.stage<1||e.stage>3)return const {};
   final stage=e.stage.toString().padLeft(2,'0');
-  final amount=switch(e.id){'p${stage}_hunt'||'p${stage}_explore'=>1,'p${stage}_elite'=>2,_=>0};
+  final amount=e.id=='p${stage}_elite'?2:e.id=='p${stage}_hunt'||e.id=='p${stage}_explore'?1:0;
   if(amount==0)return const {};
   return {primary[e.stage-1]:WorldEngine.equipmentRewardAmount(amount,battle.equipmentEffects?.reward??0)};
  }

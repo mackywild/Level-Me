@@ -135,6 +135,7 @@ class _WorldScreenState extends State<WorldScreen>{
       }),
     ]),
     if(b.relicEffects.isNotEmpty)RelicBattlePanel(world:w),
+    if(c.trialEconomy!=null&&c.relicHealRemainingMs>0)Text('生命の残響：再使用まで約 ${(c.relicHealRemainingMs+59999)~/60000} 分'),
     if(b.exAttacks.isNotEmpty)ExBattleSkillPanel(controller:c,busy:busy,run:run),
     panel([const Text('ITEM / 回復アイテム',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),
      if(c.inventoryBusy)const LinearProgressIndicator(),

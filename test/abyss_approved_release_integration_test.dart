@@ -65,10 +65,10 @@ void main(){
   ShopOffer.equipment(id:'shop:trial_charm',equipmentId:charm,price:5),
   ShopOffer.equipment(id:'shop:trial_ring',equipmentId:ring,price:5),
  ]);
- ExEquipmentTransactionPolicy policy({bool mixed=true})=>ExEquipmentTransactionPolicy(master:exMaster,trialRelicMaster:mixed?relic:null,enableAutomaticEffects:true,enableManualPlanning:true,enableManualExecution:true,
+ ExEquipmentTransactionPolicy policy({bool mixed=true,bool manualMixed=false})=>ExEquipmentTransactionPolicy(master:exMaster,trialRelicMaster:mixed?relic:null,enableMixedManualRelic:manualMixed,enableAutomaticEffects:true,enableManualPlanning:true,enableManualExecution:true,
   normalMaterials:[iron],exMaterials:[special],recipes:[ExEnhancementRecipe(masterId:exId,materials:ExEnhancementMaterialPlan(normalMaterialId:iron,exMaterialId:special,normalSchedule:schedule,exSchedule:schedule),gold:2)],
   offers:const [ExAcquisitionOffer(id:'ex_offer:trial_sword',masterId:exId,magicCrystals:5)]);
- AppController make(LocalStore store,{bool mixed=true})=>AppController(store,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,exEquipmentPolicy:policy(mixed:mixed),relicSkillMaster:mixed?relic:null,
+ AppController make(LocalStore store,{bool mixed=true,bool manualMixed=false})=>AppController(store,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,exEquipmentPolicy:policy(mixed:mixed,manualMixed:manualMixed),relicSkillMaster:mixed?relic:null,
   enhancementPolicy:enhancement,dismantlePolicy:dismantle,shopCatalog:shop,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
  setUpAll(()=>WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync()));
 
@@ -140,6 +140,33 @@ void main(){
   expect(restarted.state.inventory.toJson()['version'],4);
  });
 
+ test('Q132: 明示v14のEX任意＋通常魔遺物混在・再起動・旧policy拒否',() async{
+  final dir=await Directory.systemTemp.createTemp('mixed-v14-');addTearDown(()=>dir.delete(recursive:true));
+  final store=LocalStore(directory:dir),c=make(store,manualMixed:true);addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=200;c.state.world.magicCrystals=20;
+  c.state.inventory.addStack(iron,20);await store.save(c.state);
+  await c.purchaseWorldOffer('shop:trial_charm',0,expectedGeneration:c.restoreGeneration);
+  final id=c.state.inventory.equipment.values.single.id;
+  final sword=await c.acquireExWorldItem('ex_offer:trial_sword',1,expectedGeneration:c.restoreGeneration);
+  for(var i=0;i<5;i++){await c.enhanceWorldItem(id,i,expectedGeneration:c.restoreGeneration);}
+  await c.equipWorldItem(id,expectedGeneration:c.restoreGeneration);
+  await c.equipWorldItem(sword.id,expectedGeneration:c.restoreGeneration);
+  await c.setExManualSkillSlot(0,instanceId:sword.id,skillId:manual.id,expectedGeneration:c.restoreGeneration);
+  expect(c.exBattleUnavailable(),isNull);
+  await c.startWorldBattle('p01_main');
+  final b=c.state.world.battle!;
+  expect(b.executionVersion,14);expect(b.relicEffects,isNotEmpty);expect(b.exAttacks.length,1);
+  final original=await File('${dir.path}/${LocalStore.fileName}').readAsString();
+  final old=make(LocalStore(directory:dir));addTearDown(old.dispose);
+  await expectLater(old.initialize(),throwsFormatException);
+  expect(await File('${dir.path}/${LocalStore.fileName}').readAsString(),original);
+  final restarted=make(LocalStore(directory:dir),manualMixed:true);addTearDown(restarted.dispose);await restarted.initialize();
+  expect(restarted.state.world.battle!.toJson(),b.toJson());
+  final victory=restarted.useBattleExSkill(0,b.id,b.turn,expectedGeneration:restarted.restoreGeneration);
+  final duplicate=expectLater(restarted.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:restarted.restoreGeneration),throwsStateError);
+  await victory;await duplicate;
+  expect(restarted.state.world.battle,isNull);expect(restarted.state.world.gold,230);
+ });
  test('実v1アセットの10連保留: v2への復元、保証/天井結果保持・再抽選なし',() async{
   final oldRaw=jsonDecode(File('test/fixtures/abyss_master_v1.json').readAsStringSync()) as Map<String,dynamic>;
   final old=AbyssMaster.fromJson(jsonEncode({...oldRaw,'enabled':true}));

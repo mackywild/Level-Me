@@ -36,7 +36,9 @@ import '../world/abyss_summon.dart';
 import '../world/abyss_summon_transaction.dart';
 class AppController extends ChangeNotifier {
  AppController(this._store,{PortableBackup? portableBackup,EquipmentCatalog? equipmentCatalog,SummonCatalog? summonCatalog,Random? summonRandom,Random? legacyRewardRandom,Future<AbyssMaster> Function()? loadAbyssMaster,EnhancementPolicy? enhancementPolicy,EquipmentSkillMaster? equipmentSkillMaster,ExEquipmentTransactionPolicy? exEquipmentPolicy,RelicSkillMaster? relicSkillMaster,Random? equipmentSkillSeedRandom,DismantlePolicy? dismantlePolicy,ShopCatalog? shopCatalog,this.trialEconomy,ConsumableCatalog? consumableCatalog,BuffCatalog? buffCatalog,PurificationCatalog? purificationCatalog,SkillCatalog? skillCatalog,int Function()? clockMs,this.enhancementScaling=const EnhancementScaling.disabled()}):_relicSkillMaster=relicSkillMaster,_exEquipmentPolicy=exEquipmentPolicy,_equipmentSkillMaster=equipmentSkillMaster??exEquipmentPolicy?.master.randomMaster,_equipmentSkillSeedRandom=equipmentSkillSeedRandom??Random.secure(),_skillCatalog=skillCatalog??SkillCatalog.production,_purificationCatalog=purificationCatalog??PurificationCatalog.production,_buffCatalog=buffCatalog??BuffCatalog.production,_clockMs=clockMs??_systemClockMs,_consumableCatalog=consumableCatalog??ConsumableCatalog.production,_shopCatalog=trialEconomy?.shop??shopCatalog??ShopCatalog.production,_dismantlePolicy=trialEconomy?.dismantle??dismantlePolicy??DismantlePolicy.production,_enhancementPolicy=trialEconomy?.enhancement??enhancementPolicy??EnhancementPolicy.production,_loadAbyssMaster=loadAbyssMaster,_summonRandom=summonRandom,_legacyRewardRandom=legacyRewardRandom,_portableBackup=portableBackup,_equipmentCatalog=equipmentCatalog??EquipmentCatalog.production {
-  if(trialEconomy!=null&&(loadAbyssMaster!=null||shopCatalog!=null||dismantlePolicy!=null||enhancementPolicy!=null||!identical(equipmentCatalog,trialEconomy!.master.equipment)||!identical(summonCatalog,trialEconomy!.master.summon)))throw ArgumentError('Approved economy requires isolated matching trial catalogs');
+  if(trialEconomy case final economy?){
+   if(loadAbyssMaster!=null||shopCatalog!=null||dismantlePolicy!=null||enhancementPolicy!=null||!identical(equipmentCatalog,economy.master.equipment)||!identical(summonCatalog,economy.master.summon))throw ArgumentError('Approved economy requires isolated matching trial catalogs');
+  }
   if(relicSkillMaster!=null&&(_equipmentSkillMaster==null||loadAbyssMaster!=null||(exEquipmentPolicy!=null&&!identical(exEquipmentPolicy.trialRelicMaster,relicSkillMaster))))throw ArgumentError('Relic trial requires matching ordinary/EX master without production loader');
   if(exEquipmentPolicy?.trialRelicMaster!=null&&!identical(exEquipmentPolicy!.trialRelicMaster,relicSkillMaster))throw ArgumentError('EX relic trial master mismatch');
   if(exEquipmentPolicy!=null&&(!identical(_equipmentSkillMaster,exEquipmentPolicy.master.randomMaster)||loadAbyssMaster!=null))throw ArgumentError('EX test policy master mismatch');
@@ -46,7 +48,7 @@ class AppController extends ChangeNotifier {
  }
  void _validateEquipment(AppStateData state){
   equipmentCatalog.validateLoadout(state.inventory);
-  if(trialEconomy==null&&state.world.lastRelicHealAt!=null)throw const FormatException('Approved economy trial unavailable');
+  if(trialEconomy==null&&state.world.approvedEconomyVersion!=null)throw const FormatException('Approved economy trial unavailable');
   if(state.inventory.equipmentSkillSeed!=null&&_equipmentSkillMaster==null)throw StateError('Equipment skill master unavailable');
   _validateEquipmentSkillInventory(state.inventory);
   final battle=state.world.battle;
@@ -109,7 +111,7 @@ class AppController extends ChangeNotifier {
   _equipmentCatalog=master.equipment;
   _summonEngine=SummonEngine(catalog:master.summon,equipmentCatalog:master.equipment,random:_summonRandom);
  }
- String summonRewardName(String id)=>equipmentCatalog.find(id)?.name??_abyssMaster?.supply(id)?.name??_consumableCatalog.find(id)?.name??id;
+ String summonRewardName(String id)=>equipmentCatalog.find(id)?.name??_abyssMaster?.supply(id)?.name??trialEconomy?.master.supply(id)?.name??_consumableCatalog.find(id)?.name??id;
  EquipmentRarity get summonHighestUnlocked=>_summonEngine.highestUnlocked(_state.world);
  List<int> get summonWeights=>const SummonPolicy().effectiveWeights(summonHighestUnlocked);
  List<SummonRate> summonRates(SummonPool pool)=>_summonEngine.rates(_state.world,pool);
@@ -720,6 +722,10 @@ class AppController extends ChangeNotifier {
   await _portableBackup?.resumePendingRestore();
   final loaded=await _store.load();
   _validateEquipment(loaded);
+  if(trialEconomy!=null){
+   if(loaded.world.approvedEconomyVersion==null&&loaded.world.battle!=null)throw const FormatException('Cannot migrate active battle to approved economy');
+   loaded.world.approvedEconomyVersion=AbyssApprovedEconomy.contentVersion;
+  }
   _state=loaded;
   _recoverForNewDay();
   worldEngine.refresh(_state.world,worldStats,_nowMs,naturalRecovery:_naturalRecoveryFor(_state));

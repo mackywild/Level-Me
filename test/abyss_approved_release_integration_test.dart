@@ -1,0 +1,172 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:level_me/controllers/app_controller.dart';
+import 'package:level_me/models/app_state.dart';
+import 'package:level_me/services/local_store.dart';
+import 'package:level_me/world/abyss_approved_skill_catalog.dart';
+import 'package:level_me/world/abyss_dismantle.dart';
+import 'package:level_me/world/abyss_enhancement.dart';
+import 'package:level_me/world/abyss_equipment.dart';
+import 'package:level_me/world/abyss_equipment_effects.dart';
+import 'package:level_me/world/abyss_ex_battle_attack.dart';
+import 'package:level_me/world/abyss_ex_equipment_master.dart';
+import 'package:level_me/world/abyss_ex_equipment_skill.dart';
+import 'package:level_me/world/abyss_ex_equipment_transaction.dart';
+import 'package:level_me/world/abyss_inventory.dart';
+import 'package:level_me/world/abyss_master.dart';
+import 'package:level_me/world/abyss_relic_enhancement_draw.dart';
+import 'package:level_me/world/abyss_relic_skill_master.dart';
+import 'package:level_me/world/abyss_shop.dart';
+import 'package:level_me/world/abyss_summon.dart';
+import 'package:level_me/world/abyss_summon_transaction.dart';
+import 'package:level_me/world/world_catalog.dart';
+import 'package:level_me/world/world_engine.dart';
+
+class _FaultStore extends LocalStore{
+ _FaultStore(Directory directory):super(directory:directory);
+ bool fail=false;
+ @override Future<void> save(AppStateData state) async{
+  if(fail)throw StateError('Injected pre-write failure');
+  await super.save(state);
+ }
+}
+class _FixedRandom implements Random{
+ _FixedRandom(this.value);
+ final int value;
+ int calls=0;
+ @override int nextInt(int max){calls++;return value%max;}
+ @override double nextDouble()=>0.5;
+ @override bool nextBool()=>false;
+}
+void main(){
+ const now=1700000000000,iron='item:alloy',special='item:ex_trial_material',exId='equipment:ex_trial_sword';
+ const charm='equipment:iron_charm',ring='equipment:crystal_ring';
+ final raw=jsonDecode(File(AbyssMaster.assetPath).readAsStringSync()) as Map<String,dynamic>;
+ final approved=AbyssMaster.fromJson(jsonEncode({...raw,'enabled':true}));
+ final ordinary=AbyssApprovedSkillCatalog.ordinary(),relic=AbyssApprovedSkillCatalog.relic();
+ final catalog=EquipmentCatalog([
+  for(final row in raw['equipment'] as List)approved.equipment.find(row['id'] as String)!,
+  const EquipmentDefinition(id:exId,name:'試験EX剣',slot:EquipmentSlot.hands,rarity:EquipmentRarity.ex,physical:10),
+ ]);
+ // These fixture prices and EX values are not production proposals.
+ final fixedRule=ExEffectRule.normal(effect:EquipmentEffect.physicalPercent,stacking:ExEffectStacking.additive,capScope:ExEffectCapScope.sharedWithNormal,cap:30000);
+ final manualRule=ExEffectRule.special(id:'equipment_ex_effect:manual_attack',stacking:ExEffectStacking.additive,cap:1000000);
+ final fixed=ExFixedSkillDefinition(id:'equipment_ex_skill:trial_fixed',name:'試験固定',activation:ExSkillActivation.automatic,effects:[ExFixedEffect(ruleId:fixedRule.id,valuesByLevel:{1:1000})]);
+ final manual=ExFixedSkillDefinition(id:'equipment_ex_skill:trial_manual',name:'試験任意',activation:ExSkillActivation.manual,manualSpec:ExManualSkillSpec(cooldown:1,physicalCost:1,attackAttribute:ExAttackAttribute.physical),effects:[ExFixedEffect(ruleId:manualRule.id,valuesByLevel:{1:10000})]);
+ final exMaster=ExEquipmentMaster(equipment:catalog,randomMaster:ordinary,layouts:[
+  ExEquipmentSkillLayout(masterId:exId,slot:EquipmentSlot.hands,fixedSkills:[ExFixedEquipmentSkill(id:fixed.id,level:1),ExFixedEquipmentSkill(id:manual.id,level:1)],randomMilestones:[1,20]),
+ ],fixedSkills:[fixed,manual],effectRules:[fixedRule,manualRule]);
+ final schedule=EnhancementMaterialSchedule(List.generate(20,(i)=>i+1));
+ final enhancement=EnhancementPolicy(const [EnhancementRecipe(rarity:EquipmentRarity.r,materialId:iron,quantity:1,gold:2)],schedules:{EquipmentRarity.r:schedule});
+ final dismantle=DismantlePolicy(const [DismantleRecipe(rarity:EquipmentRarity.r,materialId:iron,quantity:1,magicCrystals:2)]);
+ final shop=ShopCatalog(const [
+  ShopOffer.equipment(id:'shop:trial_charm',equipmentId:charm,price:5),
+  ShopOffer.equipment(id:'shop:trial_ring',equipmentId:ring,price:5),
+ ]);
+ ExEquipmentTransactionPolicy policy({bool mixed=true})=>ExEquipmentTransactionPolicy(master:exMaster,trialRelicMaster:mixed?relic:null,enableAutomaticEffects:true,enableManualPlanning:true,enableManualExecution:true,
+  normalMaterials:[iron],exMaterials:[special],recipes:[ExEnhancementRecipe(masterId:exId,materials:ExEnhancementMaterialPlan(normalMaterialId:iron,exMaterialId:special,normalSchedule:schedule,exSchedule:schedule),gold:2)],
+  offers:const [ExAcquisitionOffer(id:'ex_offer:trial_sword',masterId:exId,magicCrystals:5)]);
+ AppController make(LocalStore store,{bool mixed=true})=>AppController(store,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,exEquipmentPolicy:policy(mixed:mixed),relicSkillMaster:mixed?relic:null,
+  enhancementPolicy:enhancement,dismantlePolicy:dismantle,shopCatalog:shop,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
+ setUpAll(()=>WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync()));
+
+ test('正式44装備/20スキルとEX自動効果: 購入・強化・装着・戦闘・実ファイル復元・分解',() async{
+  final dir=await Directory.systemTemp.createTemp('approved-release-');addTearDown(()=>dir.delete(recursive:true));
+  final store=_FaultStore(dir),c=make(store);addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=200;c.state.world.magicCrystals=20;
+  c.state.inventory.addStack(iron,40);c.state.inventory.addStack(special,2);
+  await store.save(c.state);
+  await c.purchaseWorldOffer('shop:trial_charm',0,expectedGeneration:c.restoreGeneration);
+  final charmId=c.state.inventory.equipment.values.single.id;
+  expect(charmId,'eq_1');
+  final sword=await c.acquireExWorldItem('ex_offer:trial_sword',1,expectedGeneration:c.restoreGeneration);
+  await c.purchaseWorldOffer('shop:trial_ring',2,expectedGeneration:c.restoreGeneration);
+  final ringId=c.state.inventory.equipment.values.singleWhere((e)=>e.masterId==ring).id;
+  expect(c.state.inventory.equipment[charmId]!.enhancement,0);
+  expect(c.state.inventory.equipmentSkillHistories[charmId]!.grants,isEmpty);
+  for(final id in [charmId,ringId]){
+   for(var i=0;i<5;i++){await c.enhanceWorldItem(id,i,expectedGeneration:c.restoreGeneration);}
+  }
+  await c.enhanceWorldItem(sword.id,0,expectedGeneration:c.restoreGeneration);
+  expect(c.state.world.gold,178);
+  expect(c.state.world.magicCrystals,5);
+  expect(c.state.inventory.stacks[iron],9);
+  expect(c.state.inventory.stacks[special],1);
+  final expected=RelicEnhancementDraw.equipped(c.state.inventory,relic);
+  expect(expected,isNull);
+  expect(c.state.inventory.equipmentSkillHistories[charmId]!.grants.single.skillId,'equipment_relic_skill:turn_end_magic_recovery');
+  for(final id in [charmId,ringId,sword.id]){await c.equipWorldItem(id,expectedGeneration:c.restoreGeneration);}
+  final snapshot=RelicEnhancementDraw.equipped(c.state.inventory,relic)!;
+  expect(snapshot.effects.keys,[RelicEffect.turnEndMagicRecovery]);
+  final ordinaryEffects=policy().snapshot(c.state.inventory);
+  expect(ordinaryEffects.value(EquipmentEffect.physicalPercent),greaterThanOrEqualTo(1000));
+  // A planned EX action plus an equipped relic must still fail closed.
+  await c.setExManualSkillSlot(0,instanceId:sword.id,skillId:manual.id,expectedGeneration:c.restoreGeneration);
+  final primary=File('${dir.path}/${LocalStore.fileName}');
+  final blocked=await primary.readAsString();
+  expect(c.exBattleUnavailable(),'EX任意効果と魔遺物の同時発動は未対応');
+  await expectLater(c.startWorldBattle('p01_main'),throwsStateError);
+  expect(await primary.readAsString(),blocked);
+  await c.setExManualSkillSlot(0,expectedGeneration:c.restoreGeneration);
+  expect(c.exBattleUnavailable(),isNull);
+  c.state.world.magic=10;
+  await store.save(c.state);
+  final before=await primary.readAsString();
+  store.fail=true;
+  await expectLater(c.startWorldBattle('p01_main'),throwsStateError);
+  expect(await primary.readAsString(),before);
+  store.fail=false;
+  await c.startWorldBattle('p01_main');
+  final b=c.state.world.battle!;
+  expect(b.executionVersion,11);expect(b.relicEffects.keys,snapshot.effects.keys);
+  expect(b.equipmentEffects!.physical,ordinaryEffects.value(EquipmentEffect.physicalPercent));
+  expect(b.exAttacks,isEmpty);
+  final saved=await primary.readAsString();
+  final disabled=make(LocalStore(directory:dir),mixed:false);addTearDown(disabled.dispose);
+  await expectLater(disabled.initialize(),throwsFormatException);
+  expect(await primary.readAsString(),saved);
+  final restarted=make(LocalStore(directory:dir));addTearDown(restarted.dispose);await restarted.initialize();
+  expect(restarted.state.world.battle!.toJson(),b.toJson());
+  await restarted.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:restarted.restoreGeneration);
+  expect(restarted.state.world.battle,isNull);expect(restarted.state.world.cleared.contains('p01_main'),true);
+  expect(restarted.state.world.gold,218);
+  await restarted.unequipWorldItem(EquipmentSlot.relic,expectedGeneration:restarted.restoreGeneration);
+  final reward=await restarted.dismantleWorldItem(charmId,5,expectedGeneration:restarted.restoreGeneration);
+  expect(reward.refundedMaterials,{iron:1});
+  expect(restarted.state.inventory.stacks[iron],11);
+  expect(restarted.state.world.magicCrystals,7);
+  expect(restarted.state.inventory.toJson()['version'],4);
+ });
+
+ test('実v1アセットの10連保留: v2への復元、保証/天井結果保持・再抽選なし',() async{
+  final oldRaw=jsonDecode(File('test/fixtures/abyss_master_v1.json').readAsStringSync()) as Map<String,dynamic>;
+  final old=AbyssMaster.fromJson(jsonEncode({...oldRaw,'enabled':true}));
+  expect(raw['equipment'].take(24).toList(),oldRaw['equipment']);
+  expect(raw['summon'].take(32).toList(),oldRaw['summon']);
+  final dir=await Directory.systemTemp.createTemp('approved-pending-');addTearDown(()=>dir.delete(recursive:true));
+  final state=AppStateData.initial();
+  state.world.summonTickets=10;
+  state.world.cleared.addAll(['p01_main','p02_main','p03_main','p12_main']);
+  // Seed existing pity counters in the saved state; the next draw must hit SSR.
+  final payload=state.toJson();
+  payload['summon']['misses']={'equipment':{'ssr':49}};
+  final prepared=AppStateData.fromJson(payload);
+  final rng=_FixedRandom(0);
+  final engine=SummonEngine(catalog:old.summon,equipmentCatalog:old.equipment,random:rng);
+  final plan=engine.prepare(world:prepared.world,state:prepared.summon,pool:SummonPool.equipment,count:10,expectedSequence:0);
+  expect(plan.rewards.first.rarity,EquipmentRarity.ssr);
+  expect(rng.calls,20);
+  final store=LocalStore(directory:dir);await store.save(prepared);
+  final newRng=_FixedRandom(0);
+  final c=AppController(LocalStore(directory:dir),loadAbyssMaster:()async=>approved,summonRandom:newRng,clockMs:()=>now);
+  addTearDown(c.dispose);await c.initialize();
+  expect(c.state.summon.pending!.toJson(),plan.toJson());
+  final receipt=await c.summonWorldItems(SummonPool.equipment,10,0);
+  expect(receipt.rewards.map((r)=>r.masterId),plan.rewards.map((r)=>r.masterId));
+  expect(c.state.summon.misses(SummonPool.equipment),plan.misses);
+  expect(c.state.world.summonTickets,0);expect(c.state.inventory.equipment.length,10);
+  expect(newRng.calls,0);
+ });
+}

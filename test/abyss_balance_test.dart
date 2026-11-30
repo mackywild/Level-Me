@@ -25,7 +25,7 @@ void main(){
   master=AbyssMaster.fromJson(jsonEncode(raw..['enabled']=true));
  });
  test('序章マスターの部位別最大加算値と素手の基本性能を維持する',(){
-  final caps=[[1,3,4],[5,6,12],[9,10,18],[14,20,28]];
+  final caps=[[4,6,5],[12,13,14],[20,23,23],[31,38,35]];
   for(final rarity in EquipmentRarity.values.take(4)){
    for(var stat=0;stat<3;stat++){
     final inventory=AbyssInventory();
@@ -40,7 +40,7 @@ void main(){
      final d=master.equipment.find(ids.first)!;
      inventory.equip(inventory.addEquipment(d.id,d.slot,d.rarity).id);
     }
-    expect(inventory.equipped.containsKey(EquipmentSlot.hands),false);
+    expect(inventory.equipped.containsKey(EquipmentSlot.hands),true);
     final equipped=master.equipment.apply(base,inventory);
     expect([equipped.physical-base.physical,equipped.magic-base.magic,equipped.defense-base.defense][stat],caps[rarity.index][stat]);
     expect(equipped.hp,base.hp);

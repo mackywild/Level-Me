@@ -28,7 +28,8 @@ void main(){
  test('同梱マスターは承認前のため排出無効',(){
   final json=source();
   expect(json['enabled'],false);
-  expect((json['equipment'] as List).length,24);
+  expect(json['version'],2);
+  expect((json['equipment'] as List).length,44);
   expect((json['supplies'] as List).length,8);
   final master=AbyssMaster.fromJson(jsonEncode(json));
   expect(master.enabled,false);

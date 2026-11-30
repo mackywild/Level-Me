@@ -10,7 +10,7 @@ class AbyssShopScreen extends StatefulWidget {
 class _AbyssShopScreenState extends State<AbyssShopScreen>{
  bool _confirming=false;
  String? _message;
- String currency(ShopOffer offer)=>offer.currency==ShopCurrency.gold?'G':'魔晶石';
+ String currency(ShopOffer offer)=>offer.materialCostId!=null?widget.controller.summonRewardName(offer.materialCostId!):offer.currency==ShopCurrency.gold?'G':'魔晶石';
  Future<void> _purchase(ShopOffer offer) async {
   final c=widget.controller;
   final sequence=c.state.world.shopSequence;

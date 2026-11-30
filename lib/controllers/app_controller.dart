@@ -37,6 +37,7 @@ import '../world/abyss_summon_transaction.dart';
 class AppController extends ChangeNotifier {
  AppController(this._store,{PortableBackup? portableBackup,EquipmentCatalog? equipmentCatalog,SummonCatalog? summonCatalog,Random? summonRandom,Random? legacyRewardRandom,Future<AbyssMaster> Function()? loadAbyssMaster,EnhancementPolicy? enhancementPolicy,EquipmentSkillMaster? equipmentSkillMaster,ExEquipmentTransactionPolicy? exEquipmentPolicy,RelicSkillMaster? relicSkillMaster,Random? equipmentSkillSeedRandom,DismantlePolicy? dismantlePolicy,ShopCatalog? shopCatalog,this.trialEconomy,ConsumableCatalog? consumableCatalog,BuffCatalog? buffCatalog,PurificationCatalog? purificationCatalog,SkillCatalog? skillCatalog,int Function()? clockMs,this.enhancementScaling=const EnhancementScaling.disabled()}):_relicSkillMaster=relicSkillMaster,_exEquipmentPolicy=exEquipmentPolicy,_equipmentSkillMaster=equipmentSkillMaster??exEquipmentPolicy?.master.randomMaster,_equipmentSkillSeedRandom=equipmentSkillSeedRandom??Random.secure(),_skillCatalog=skillCatalog??SkillCatalog.production,_purificationCatalog=purificationCatalog??PurificationCatalog.production,_buffCatalog=buffCatalog??BuffCatalog.production,_clockMs=clockMs??_systemClockMs,_consumableCatalog=consumableCatalog??ConsumableCatalog.production,_shopCatalog=trialEconomy?.shop??shopCatalog??ShopCatalog.production,_dismantlePolicy=trialEconomy?.dismantle??dismantlePolicy??DismantlePolicy.production,_enhancementPolicy=trialEconomy?.enhancement??enhancementPolicy??EnhancementPolicy.production,_loadAbyssMaster=loadAbyssMaster,_summonRandom=summonRandom,_legacyRewardRandom=legacyRewardRandom,_portableBackup=portableBackup,_equipmentCatalog=equipmentCatalog??EquipmentCatalog.production {
   if(trialEconomy case final economy?){
+   if(_equipmentSkillMaster==null||relicSkillMaster==null||exEquipmentPolicy!=null||enhancementScaling.percentPerLevel!=5)throw ArgumentError('Approved economy requires ordinary/relic skills and approved scaling');
    if(loadAbyssMaster!=null||shopCatalog!=null||dismantlePolicy!=null||enhancementPolicy!=null||!identical(equipmentCatalog,economy.master.equipment)||!identical(summonCatalog,economy.master.summon))throw ArgumentError('Approved economy requires isolated matching trial catalogs');
   }
   if(relicSkillMaster!=null&&(_equipmentSkillMaster==null||loadAbyssMaster!=null||(exEquipmentPolicy!=null&&!identical(exEquipmentPolicy.trialRelicMaster,relicSkillMaster))))throw ArgumentError('Relic trial requires matching ordinary/EX master without production loader');
@@ -52,6 +53,7 @@ class AppController extends ChangeNotifier {
   if(trialEconomy!=null&&state.world.approvedEconomyVersion==null&&state.world.battle!=null)throw const FormatException('Cannot migrate active battle to approved economy');
   if(state.inventory.equipmentSkillSeed!=null&&_equipmentSkillMaster==null)throw StateError('Equipment skill master unavailable');
   _validateEquipmentSkillInventory(state.inventory);
+  if(trialEconomy case final economy?)economy.validateInventory(state.inventory,_equipmentSkillMaster!);
   final battle=state.world.battle;
   if(battle!=null)battle.validateRelicDefinition(_equippedRelicEffects(state.inventory));
   if(battle!=null){
@@ -318,7 +320,11 @@ class AppController extends ChangeNotifier {
   return elapsed<0?WorldEngine.hpInterval:elapsed>=WorldEngine.hpInterval?0:WorldEngine.hpInterval-elapsed;
  }
  void _applyTrialMaterialReward(AppStateData working,WorldBattle? before){
-  if(before!=null&&before.enemyHp==0&&working.world.battle==null)trialEconomy?.rewardVictory(working.inventory,before);
+  final economy=trialEconomy;
+  if(economy==null||before==null||before.enemyHp!=0||working.world.battle!=null)return;
+  final rewards=economy.materialReward(before);
+  economy.rewardVictory(working.inventory,before);
+  if(rewards.isNotEmpty)working.world.lastResult+=' / ${rewards.entries.map((e)=>'${summonRewardName(e.key)} +${e.value}個').join(' / ')}';
  }
  List<ShopOffer> get shopOffers=>_shopCatalog.offers;
  int _restoreGeneration=0;
@@ -333,6 +339,7 @@ class AppController extends ChangeNotifier {
    return switch(error.message){
     'Shop unavailable in battle'=>'戦闘中は購入できません',
     'Insufficient shop currency'=>'通貨残高不足',
+    'Insufficient exchange material'=>'交換素材不足',
     'Shop equipment unavailable'=>'交換装備未承認',
     'Shop rarity locked'=>'希少度未解放',
     'Stack overflow'=>'素材所持数の上限です',

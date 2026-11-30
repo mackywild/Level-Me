@@ -1,6 +1,7 @@
 import 'abyss_inventory.dart';
 import 'abyss_equipment.dart';
 import 'world_engine.dart';
+import 'abyss_summon_transaction.dart';
 
 enum ShopCurrency { gold, magicCrystals }
 
@@ -47,10 +48,10 @@ class ShopCatalog {
   if(next<=world.shopSequence)throw StateError('Shop sequence overflow');
   final offer=_offers[offerId];
   if(offer==null)throw StateError('Shop offer unavailable');
-  final highest=world.cleared.contains('p12_main')?EquipmentRarity.ssr:world.cleared.contains('p01_main')?EquipmentRarity.sr:EquipmentRarity.r;
+  final highest=SummonEngine.highestUnlockedFor(world);
   if(offer.requiredRarity!=null&&offer.requiredRarity!.index>highest.index)throw StateError('Shop rarity locked');
   final balance=offer.materialCostId!=null?(inventory.stacks[offer.materialCostId]??0):offer.currency==ShopCurrency.gold?world.gold:world.magicCrystals;
-  if(balance<offer.price)throw StateError('Insufficient shop currency');
+  if(balance<offer.price)throw StateError(offer.materialCostId==null?'Insufficient shop currency':'Insufficient exchange material');
   if(offer.isEquipment){
    final definition=equipmentCatalog?.find(offer.rewardId);
    // EXは入手時固有スキルの仕様との整合が未確定。

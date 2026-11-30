@@ -22,6 +22,17 @@ class EquipmentEnhancementDraw {
   if(milestone==null)return null;
   return _draw(seed,item,master,milestone,layout);
  }
+ static void validateNormalHistory(AbyssInventory inventory,EquipmentInstance item,EquipmentSkillMaster master){
+  if(item.rarity==EquipmentRarity.ex||item.slot==EquipmentSlot.relic)throw const FormatException('Invalid normal draw history owner');
+  final history=inventory.equipmentSkillHistories[item.id];
+  if(history==null)return;
+  final seed=inventory.equipmentSkillSeed;
+  if(seed==null)throw const FormatException('Normal draw seed missing');
+  for(final grant in history.grants){
+   final expected=_draw(seed,item,master,grant.milestone,null);
+   if(expected.skillId!=grant.skillId||expected.level!=grant.level||expected.ruleVersion!=grant.ruleVersion)throw const FormatException('Normal deterministic grant mismatch');
+  }
+ }
  static void validateExHistory(AbyssInventory inventory,EquipmentInstance item,ExEquipmentMaster exMaster){
   final layout=exMaster.validateInstance(inventory,item);
   final seed=inventory.equipmentSkillSeed;

@@ -1,4 +1,6 @@
 import 'abyss_dismantle.dart';
+import 'abyss_equipment_enhancement_draw.dart';
+import 'abyss_equipment_skill_master.dart';
 import 'abyss_enhancement.dart';
 import 'abyss_inventory.dart';
 import 'abyss_master.dart';
@@ -47,6 +49,20 @@ class AbyssApprovedEconomy {
    for(var i=0;i<4;i++)DismantleRecipe(rarity:EquipmentRarity.values[i],materialId:primary[i],quantity:1,magicCrystals:crystals[i]),
   ]);
   return AbyssApprovedEconomy._(master,enhancement,dismantle,ShopCatalog(offers));
+ }
+ /// No automatic migration of old paid histories with unknown recipe provenance.
+ void validateInventory(AbyssInventory inventory,EquipmentSkillMaster skills){
+  for(final item in inventory.equipment.values){
+   final definition=master.equipment.find(item.masterId);
+   if(definition==null||definition.rarity!=item.rarity||definition.slot!=item.slot)throw const FormatException('Approved economy equipment mismatch');
+   final costs=inventory.enhancementCostsFor(item.id);
+   if(costs.length!=item.enhancement)throw const FormatException('Approved economy cost history missing');
+   for(var i=0;i<costs.length;i++){
+    final recipe=enhancement.recipeFor(item.rarity,i)!;
+    if(costs[i].length!=1||costs[i][recipe.materialId]!=recipe.quantity)throw const FormatException('Approved economy cost history mismatch');
+   }
+   if(item.slot!=EquipmentSlot.relic)EquipmentEnhancementDraw.validateNormalHistory(inventory,item,skills);
+  }
  }
  /// Snapshot reward rate, exact approved encounter IDs only.
  Map<String,int> materialReward(WorldBattle battle){

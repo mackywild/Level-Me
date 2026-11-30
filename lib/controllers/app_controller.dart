@@ -168,6 +168,7 @@ class AppController extends ChangeNotifier {
    return (amount:amount,reason:null);
   }on StateError catch(error){
    return (amount:null,reason:switch(error.message){
+    'Battle turn overflow'=>'ターン上限',
     'Recovery not needed'=>'回復不要',
     'Consumable unavailable in battle'=>'戦闘中は使用できません',
     'Insufficient items'=>'所持数不足',

@@ -6,6 +6,7 @@ import 'package:level_me/controllers/app_controller.dart';
 import 'package:level_me/models/app_state.dart';
 import 'package:level_me/services/local_store.dart';
 import 'package:level_me/world/abyss_inventory.dart';
+import 'package:level_me/world/abyss_consumable.dart';
 import 'package:level_me/world/abyss_equipment.dart';
 import 'package:level_me/world/abyss_enhancement.dart';
 import 'package:level_me/world/abyss_equipment_skill_master.dart';
@@ -34,13 +35,35 @@ class _FailStore extends LocalStore{
 }
 void main(){
  const now=1700000000000,id='equipment:relic_regression',iron='item:iron';
+ const potion='item:relic_limit_potion';
+ final recovery=ConsumableCatalog(const [RecoveryItem(id:potion,name:'境界試験薬',target:RecoveryTarget.hp,percent:10)]);
  final master=mixedMaster();
  final normal=EquipmentSkillMaster(const []);
  final catalog=EquipmentCatalog(const [EquipmentDefinition(id:id,name:'試験GR魔遺物',slot:EquipmentSlot.relic,rarity:EquipmentRarity.gr)]);
  final policy=EnhancementPolicy(const [EnhancementRecipe(rarity:EquipmentRarity.gr,materialId:iron,quantity:1,gold:1)]);
  setUpAll(()=>WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync()));
- AppController make(LocalStore store)=>AppController(store,equipmentCatalog:catalog,equipmentSkillMaster:normal,relicSkillMaster:master,enhancementPolicy:policy,clockMs:()=>now,equipmentSkillSeedRandom:Random(7));
+ AppController make(LocalStore store)=>AppController(store,equipmentCatalog:catalog,equipmentSkillMaster:normal,relicSkillMaster:master,enhancementPolicy:policy,consumableCatalog:recovery,clockMs:()=>now,equipmentSkillSeedRandom:Random(7));
  AbyssInventory copy(AbyssInventory inv)=>AbyssInventory.fromJson(jsonDecode(jsonEncode(inv.toJson())) as Map<String,dynamic>);
+ test('RV-258: 通常戦闘と回復専用v11の旧上限も消費前拒否',(){
+  const stats=WorldStats(hp:100,physical:40,magic:45,defense:10,physicalMax:27,magicMax:38,crit:0);
+  final heal=master.skills.values.firstWhere((s)=>s.effect==RelicEffect.battleStartHeal);
+  final snapshot=RelicEffectSnapshot.resolve(master,[RelicSkillContribution(skillId:heal.id,level:1)]);
+  for(final relic in [null,snapshot]){
+   final w=WorldState(hp:20,physical:20,magic:20,hpAt:now,energyAt:now);
+   final e=WorldEngine(seedRandom:Random(7));
+   e.start(w,stats,'p01_main',now,trialRelicEffects:relic);
+   final raw=jsonDecode(jsonEncode(w.toJson())) as Map<String,dynamic>;
+   const max=0x7fffffffffffffff;
+   raw['battle']['turn']=max;
+   if(relic!=null)raw['battle']['relicRecovery']['lastEvent']=max;
+   final restored=WorldState.fromJson(raw),inv=AbyssInventory();
+   inv.addStack(potion,1);
+   final before=jsonEncode(restored.toJson()),inventory=jsonEncode(inv.toJson());
+   expect(()=>recovery.previewInBattle(world:restored,inventory:inv,id:potion,expectedSequence:0,battleId:restored.battle!.id,expectedTurn:max),throwsStateError);
+   expect(()=>recovery.useInBattle(world:restored,inventory:inv,id:potion,expectedSequence:0,battleId:restored.battle!.id,expectedTurn:max,engine:e,now:now),throwsStateError);
+   expect(jsonEncode(restored.toJson()),before);expect(jsonEncode(inv.toJson()),inventory);
+  }
+ });
  test('N〜GR全20段階・複数個体・マスター順序不変・EX構造共存と最終分解',(){
   final inv=AbyssInventory();inv.activateEquipmentSkills(36);inv.addStack(iron,300);
   final reversed=RelicSkillMaster(rules:master.rules.values.toList().reversed,skills:master.skills.values.toList().reversed);
@@ -79,7 +102,7 @@ void main(){
   final inv=c.state.inventory;
   inv.activateEquipmentSkills(36);
   final item=inv.addEquipment(id,EquipmentSlot.relic,EquipmentRarity.gr);
-  inv.addStack(iron,20);c.state.world.gold=20;
+  inv.addStack(iron,20);inv.addStack(potion,2);c.state.world.gold=20;
   await store.save(c.state);
   for(var level=0;level<20;level++){await c.enhanceWorldItem(item.id,level,expectedGeneration:c.restoreGeneration);}
   await c.equipWorldItem(item.id,expectedGeneration:c.restoreGeneration);
@@ -129,10 +152,26 @@ void main(){
   // At an extreme but structurally valid persisted boundary only retreat is available.
   final raw=jsonDecode(await primary.readAsString()) as Map<String,dynamic>;
   const max=RelicRecoveryBattleRuntime.maxExpandedTurn;
-  raw['world']['battle']['turn']=max;raw['world']['battle']['relicRecovery']['lastEvent']=2*max-1;
+  raw['world']['battle']['turn']=max-1;raw['world']['battle']['relicRecovery']['lastEvent']=2*(max-1)-1;
   await File('${primary.path}.bak').writeAsString(jsonEncode(raw));
   await rewarded.restoreBackup();
-  final last=rewarded.state.world.battle!,gen=rewarded.restoreGeneration;
+  final previous=rewarded.state.world.battle!,gen=rewarded.restoreGeneration;
+  final evaluation=rewarded.evaluateBattleRecovery(potion);
+  expect(evaluation.reason,isNull);expect(evaluation.amount,greaterThan(0));
+  await rewarded.useBattleRecoveryItem(potion,previous.id,previous.turn,rewarded.state.world.itemUseSequence,expectedGeneration:gen);
+  final last=rewarded.state.world.battle!;
+  expect(last.turn,max);expect(rewarded.state.inventory.stacks[potion],1);
+  expect(rewarded.evaluateBattleRecovery(potion),(amount:null,reason:'ターン上限'));
+  final atLimit=jsonEncode(rewarded.state.toJson()),fileAtLimit=await primary.readAsString();
+  final seq=rewarded.state.world.itemUseSequence;
+  final direct=AppStateData.fromJson(jsonDecode(atLimit) as Map<String,dynamic>);
+  final directBefore=jsonEncode(direct.toJson());
+  final overflow=throwsA(isA<StateError>().having((e)=>e.message,'message','Battle turn overflow'));
+  expect(()=>recovery.previewInBattle(world:direct.world,inventory:direct.inventory,id:potion,expectedSequence:seq,battleId:last.id,expectedTurn:max),overflow);
+  expect(()=>recovery.useInBattle(world:direct.world,inventory:direct.inventory,id:potion,expectedSequence:seq,battleId:last.id,expectedTurn:max,engine:rewarded.worldEngine,now:now),overflow);
+  expect(jsonEncode(direct.toJson()),directBefore);
+  await expectLater(rewarded.useBattleRecoveryItem(potion,last.id,max,seq,expectedGeneration:gen),overflow);
+  expect(jsonEncode(rewarded.state.toJson()),atLimit);expect(await primary.readAsString(),fileAtLimit);
   expect(rewarded.worldEngine.unavailable(rewarded.state.world,WorldCommand.guard),'ターン上限');
   expect(rewarded.worldEngine.unavailable(rewarded.state.world,WorldCommand.retreat),isNull);
   await rewarded.worldCommand(WorldCommand.retreat,last.id,last.turn,expectedGeneration:gen);

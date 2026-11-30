@@ -59,7 +59,7 @@ void main(){
   inv.addStack('item:unknown',1);
   expect(master(enabled:false).compendium.view(inv).totalCount,0);
   final view=master(enabled:true).compendium.view(inv);
-  expect(view.totalCount,32);
+  expect(view.totalCount,52);
   expect(view.discoveredCount,1);
   expect(view.entries.first.definition!.id,'item:iron');
   expect(view.entries.skip(1).every((e)=>e.definition==null),true);
@@ -95,7 +95,7 @@ void main(){
   await tester.pumpWidget(MaterialApp(home:AbyssCompendiumScreen(controller:c)));
   final ironCard=find.byKey(const ValueKey('item:iron'));
   final ironTitle=find.descendant(of:ironCard,matching:find.text('鉄'));
-  expect(find.text('発見済み 1 / 32'),findsOneWidget);
+  expect(find.text('発見済み 1 / 52'),findsOneWidget);
   expect(ironCard,findsOneWidget);
   expect(ironTitle,findsOneWidget);
   expect(find.textContaining('現在未所持'),findsOneWidget);
@@ -112,6 +112,6 @@ void main(){
   expect(ironTitle,findsOneWidget);
   expect(find.text('？？？'),findsNothing);
   expect(find.text('該当する図鑑項目なし'),findsNothing);
-  expect(find.text('発見済み 1 / 32'),findsOneWidget);
+  expect(find.text('発見済み 1 / 52'),findsOneWidget);
  });
 }

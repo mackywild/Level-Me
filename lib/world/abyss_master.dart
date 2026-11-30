@@ -32,7 +32,8 @@ class AbyssMaster {
  SupplyDefinition? supply(String id)=>_supplies[id];
  factory AbyssMaster.fromJson(String raw){
   final root=jsonDecode(raw) as Map<String,dynamic>;
-  if(root['version']!=1||root['enabled'] is! bool)throw const FormatException('Invalid abyss master version');
+  final version=root['version'];
+  if(version is! int||(version!=1&&version!=2)||root['enabled'] is! bool)throw const FormatException('Invalid abyss master version');
   final enabled=root['enabled'] as bool;
   final equipment=<EquipmentDefinition>[];
   final equipmentById=<String,EquipmentDefinition>{};
@@ -40,7 +41,7 @@ class AbyssMaster {
   for(final row in root['equipment'] as List){
    final j=row as Map<String,dynamic>;
    final def=EquipmentDefinition(id:j['id'] as String,name:j['name'] as String,slot:EquipmentSlot.values.byName(j['slot'] as String),rarity:EquipmentRarity.values.byName(j['rarity'] as String),physical:j['physical'] as int,magic:j['magic'] as int,defense:j['defense'] as int);
-   if(def.slot==EquipmentSlot.hands||def.rarity.index>EquipmentRarity.ssr.index)throw const FormatException('Equipment outside prologue scope');
+   if((version==1&&def.slot==EquipmentSlot.hands)||def.rarity.index>EquipmentRarity.ssr.index)throw const FormatException('Equipment outside prologue scope');
    if(equipmentById.containsKey(def.id))throw const FormatException('Duplicate equipment master');
    equipmentById[def.id]=def;
    equipment.add(def);
@@ -130,6 +131,17 @@ class AbyssMaster {
   for(final pool in SummonPool.values){
    for(final rarity in EquipmentRarity.values.take(4)){
     if(validatedSummon.entries(pool,rarity).isEmpty)throw const FormatException('Incomplete prologue summon pool');
+   }
+  }
+  // v2 is the approved 4 weapon families and full 8-slot prologue lineup.
+  // v1 keeps its original rules and ordering. Disabled candidates are checked too.
+  if(version==2){
+   if(seen.length!=equipment.length+supplies.length||equipment.any((e)=>!seen.contains(e.id))||supplies.keys.any((id)=>!seen.contains(id)))throw const FormatException('Incomplete v2 summon references');
+   for(final rarity in EquipmentRarity.values.take(4)){
+    final group=equipment.where((e)=>e.rarity==rarity).toList();
+    for(final slot in EquipmentSlot.values){
+     if(group.where((e)=>e.slot==slot).length!=(slot==EquipmentSlot.hands?4:1))throw const FormatException('Incomplete v2 equipment lineup');
+    }
    }
   }
   final compendium=enabled?CompendiumCatalog([

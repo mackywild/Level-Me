@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "enabled": false,
   "equipment": [
     {
@@ -217,6 +217,186 @@
       "physical": 3,
       "magic": 5,
       "defense": 3
+    },
+    {
+      "id": "equipment:rusted_sword",
+      "name": "錆びた剣",
+      "slot": "hands",
+      "rarity": "n",
+      "physical": 2,
+      "magic": 0,
+      "defense": 1
+    },
+    {
+      "id": "equipment:ironwood_greatsword",
+      "name": "木鉄の大剣",
+      "slot": "hands",
+      "rarity": "n",
+      "physical": 3,
+      "magic": 0,
+      "defense": 0
+    },
+    {
+      "id": "equipment:bone_dagger",
+      "name": "骨の短剣",
+      "slot": "hands",
+      "rarity": "n",
+      "physical": 1,
+      "magic": 2,
+      "defense": 0
+    },
+    {
+      "id": "equipment:wooden_staff",
+      "name": "木の魔杖",
+      "slot": "hands",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 3,
+      "defense": 0
+    },
+    {
+      "id": "equipment:iron_sword",
+      "name": "鉄の剣",
+      "slot": "hands",
+      "rarity": "r",
+      "physical": 5,
+      "magic": 0,
+      "defense": 2
+    },
+    {
+      "id": "equipment:iron_greatsword",
+      "name": "鉄の大剣",
+      "slot": "hands",
+      "rarity": "r",
+      "physical": 7,
+      "magic": 0,
+      "defense": 0
+    },
+    {
+      "id": "equipment:fang_dagger",
+      "name": "獣牙の短剣",
+      "slot": "hands",
+      "rarity": "r",
+      "physical": 3,
+      "magic": 4,
+      "defense": 0
+    },
+    {
+      "id": "equipment:crystal_staff",
+      "name": "晶石の魔杖",
+      "slot": "hands",
+      "rarity": "r",
+      "physical": 0,
+      "magic": 7,
+      "defense": 0
+    },
+    {
+      "id": "equipment:alloy_sword",
+      "name": "合金の剣",
+      "slot": "hands",
+      "rarity": "sr",
+      "physical": 8,
+      "magic": 0,
+      "defense": 3
+    },
+    {
+      "id": "equipment:beast_greatsword",
+      "name": "獣断の大剣",
+      "slot": "hands",
+      "rarity": "sr",
+      "physical": 11,
+      "magic": 0,
+      "defense": 0
+    },
+    {
+      "id": "equipment:ancient_dagger",
+      "name": "古代の短剣",
+      "slot": "hands",
+      "rarity": "sr",
+      "physical": 5,
+      "magic": 7,
+      "defense": 0
+    },
+    {
+      "id": "equipment:ancient_staff",
+      "name": "古代石の魔杖",
+      "slot": "hands",
+      "rarity": "sr",
+      "physical": 0,
+      "magic": 11,
+      "defense": 0
+    },
+    {
+      "id": "equipment:underworld_sword",
+      "name": "冥府鉄の剣",
+      "slot": "hands",
+      "rarity": "ssr",
+      "physical": 12,
+      "magic": 0,
+      "defense": 4
+    },
+    {
+      "id": "equipment:beast_king_greatsword",
+      "name": "獣王の大剣",
+      "slot": "hands",
+      "rarity": "ssr",
+      "physical": 16,
+      "magic": 0,
+      "defense": 0
+    },
+    {
+      "id": "equipment:spirit_dagger",
+      "name": "霊晶の短剣",
+      "slot": "hands",
+      "rarity": "ssr",
+      "physical": 8,
+      "magic": 10,
+      "defense": 0
+    },
+    {
+      "id": "equipment:spirit_staff",
+      "name": "霊晶の魔杖",
+      "slot": "hands",
+      "rarity": "ssr",
+      "physical": 0,
+      "magic": 16,
+      "defense": 0
+    },
+    {
+      "id": "equipment:alloy_helm",
+      "name": "合金の兜",
+      "slot": "head",
+      "rarity": "sr",
+      "physical": 0,
+      "magic": 0,
+      "defense": 5
+    },
+    {
+      "id": "equipment:ancient_charm_pendant",
+      "name": "古代石の首飾り",
+      "slot": "necklace",
+      "rarity": "sr",
+      "physical": 1,
+      "magic": 4,
+      "defense": 0
+    },
+    {
+      "id": "equipment:spirit_ring",
+      "name": "霊晶の指輪",
+      "slot": "ring",
+      "rarity": "ssr",
+      "physical": 0,
+      "magic": 7,
+      "defense": 2
+    },
+    {
+      "id": "equipment:beast_king_boots",
+      "name": "獣王の靴",
+      "slot": "legs",
+      "rarity": "ssr",
+      "physical": 2,
+      "magic": 0,
+      "defense": 6
     }
   ],
   "supplies": [
@@ -397,6 +577,86 @@
     {
       "pool": "supplies",
       "masterId": "item:underworld_iron"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:rusted_sword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ironwood_greatsword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:bone_dagger"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:wooden_staff"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:iron_sword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:iron_greatsword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:fang_dagger"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:crystal_staff"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:alloy_sword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:beast_greatsword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ancient_dagger"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ancient_staff"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:underworld_sword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:beast_king_greatsword"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:spirit_dagger"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:spirit_staff"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:alloy_helm"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ancient_charm_pendant"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:spirit_ring"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:beast_king_boots"
     }
   ],
   "recoveryEnabled": false,

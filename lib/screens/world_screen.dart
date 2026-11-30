@@ -10,6 +10,7 @@ import 'abyss_shop_screen.dart';
 import 'abyss_compendium_screen.dart';
 import 'abyss_skill_screen.dart';
 import 'ex_skill_slots.dart';
+import 'relic_skill_details.dart';
 
 String _activeSkillDescription(AppController c,WorldState w,ActiveSkillSpec spec){
  final cost=spec.lifeCost>0?'寿命 ${spec.lifeCost}日':'物理 ${c.worldEngine.activeSkillCost(w,spec)}';
@@ -81,6 +82,7 @@ class _WorldScreenState extends State<WorldScreen>{
  @override Widget build(BuildContext context)=>ListenableBuilder(listenable:widget.controller,builder:(context,child){
   final c=widget.controller,w=c.state.world,b=w.battle,s=b?.stats??c.worldStats;
   final generation=c.restoreGeneration;
+  final commandBattleId=b?.id,commandTurn=b?.turn;
   final stage=selectedStage??WorldCatalog.titles.keys.firstWhere((i)=>!w.cleared.contains(WorldCatalog.mainId(i)),orElse:()=>WorldCatalog.titles.keys.last);
   final enemy=b?.encounter;
   return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,32),children:[
@@ -113,7 +115,7 @@ class _WorldScreenState extends State<WorldScreen>{
      const SizedBox(height:8),
      for(final command in WorldCommand.values)
       Padding(padding:const EdgeInsets.only(bottom:6),child:OutlinedButton(
-       onPressed:busy||c.inventoryBusy||c.worldEngine.unavailable(w,command)!=null?null:()=>run(()=>c.worldCommand(command,b.id,b.turn,expectedGeneration:generation)),
+       onPressed:busy||c.inventoryBusy||c.worldEngine.unavailable(w,command)!=null?null:()=>run(()=>c.worldCommand(command,commandBattleId!,commandTurn!,expectedGeneration:generation)),
        child:Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
         Expanded(child:Text(label(command))),Flexible(child:Text(c.worldEngine.unavailable(w,command)??cost(command,w),textAlign:TextAlign.end,style:const TextStyle(fontSize:11))),
        ])),
@@ -132,6 +134,7 @@ class _WorldScreenState extends State<WorldScreen>{
        );
       }),
     ]),
+    if(b.relicEffects.isNotEmpty)RelicBattlePanel(world:w),
     if(b.exAttacks.isNotEmpty)ExBattleSkillPanel(controller:c,busy:busy,run:run),
     panel([const Text('ITEM / 回復アイテム',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),
      if(c.inventoryBusy)const LinearProgressIndicator(),

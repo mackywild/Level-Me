@@ -2,13 +2,36 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'abyss_inventory.dart';
 import 'abyss_equipment_skill_policy.dart';
+import 'abyss_equipment_skill_pool.dart';
+import 'abyss_equipment_skill_odds.dart';
 import 'abyss_relic_skill_master.dart';
 import 'abyss_relic_trigger_runtime.dart';
 
 /// A distinct deterministic draw domain; no reroll when a save is retried.
 class RelicEnhancementDraw {
  const RelicEnhancementDraw._();
+ // Keep existing v1 fingerprints byte-for-byte. Refuse a future change to
+ // the shared draw tables unless a new domain and migration are introduced.
+ static void _requireV1Rules(){
+  const tiers=[70,25,5];
+  const weights=[[6500,2900,590,10],[5500,3500,970,30],[4500,4000,1440,60],[3500,4300,2100,100],[2500,4500,2800,200],[1500,4000,4200,300]];
+  const stages=[[5],[5,10],[5,10,15],[5,10,15,20],[4,8,12,16,20],[3,6,9,12,16,20]];
+  const rarities=[EquipmentRarity.r,EquipmentRarity.sr,EquipmentRarity.ssr,EquipmentRarity.ur,EquipmentRarity.lr,EquipmentRarity.gr];
+  bool same(List<int> a,List<int> b)=>a.length==b.length&&List.generate(a.length,(i)=>a[i]==b[i]).every((v)=>v);
+  if(RelicSkillMaster.version!=1||EquipmentSkillOdds.version!=1||EquipmentSkillPoolOdds.version!=1||
+     EquipmentSkillOdds.rollCount!=10000||
+     !same(EquipmentSkillRarity.values.map((v)=>EquipmentSkillPoolOdds.weights[v]!).toList(),tiers)||
+     EquipmentSkillLevelBand.values.map((v)=>'${v.minimum}:${v.maximum}').join(',')!='1:3,4:6,7:9,10:10'||
+     EquipmentSkillPolicy.milestones(EquipmentRarity.n).isNotEmpty||
+     EquipmentSkillPolicy.maxEnhancement!=20||EquipmentSkillPolicy.minSkillLevel!=1||EquipmentSkillPolicy.maxSkillLevel!=10){
+   throw StateError('Relic draw v1 rules changed');
+  }
+  for(var i=0;i<rarities.length;i++){
+   if(!same(EquipmentSkillOdds.weights(rarities[i]),weights[i])||!same(EquipmentSkillPolicy.milestones(rarities[i]),stages[i]))throw StateError('Relic draw v1 rules changed');
+  }
+ }
  static String fingerprint(RelicSkillMaster master){
+  _requireV1Rules();
   final skills=master.skills.values.toList()..sort((a,b)=>a.id.compareTo(b.id));
   final rules=master.rules.values.toList()..sort((a,b)=>a.effect.name.compareTo(b.effect.name));
   return sha256.convert(utf8.encode(jsonEncode(['relic-master',RelicSkillMaster.version,
@@ -20,6 +43,7 @@ class RelicEnhancementDraw {
   if(item.slot!=EquipmentSlot.relic||item.rarity==EquipmentRarity.ex||inventory.equipmentSkillSeed==null||!identical(inventory.equipment[item.id],item))throw StateError('Invalid relic draw owner');
   final history=inventory.equipmentSkillHistories[item.id];
   if(history==null)throw StateError('Relic history missing');
+  _requireV1Rules();
   validateHistory(inventory,item,master);
   final milestone=EquipmentSkillPolicy.nextGrant(item.rarity,item.enhancement,item.enhancement+1);
   return milestone==null?null:_draw(inventory.equipmentSkillSeed!,item,master,milestone);

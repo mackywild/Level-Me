@@ -196,6 +196,7 @@ class AppController extends ChangeNotifier {
    return (amount:amount,reason:null);
   }on StateError catch(error){
    return (amount:null,reason:switch(error.message){
+    'Battle turn overflow'=>'ターン上限',
     'Recovery not needed'=>'回復不要',
     'Insufficient items'=>'所持数不足',
     _=>'使用できません',
@@ -206,6 +207,7 @@ class AppController extends ChangeNotifier {
   if(!_ready)throw StateError('Player not ready');
   if(expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
+  if(_relicSkillMaster!=null)_validateEquipment(working);
   final now=_nowMs;
   final amount=_consumableCatalog.useInBattle(world:working.world,inventory:working.inventory,id:id,expectedSequence:expectedSequence,battleId:battleId,expectedTurn:turn,engine:worldEngine,now:now);
   worldEngine.refresh(working.world,worldStats,now,naturalRecovery:_naturalRecoveryFor(working));
@@ -235,6 +237,7 @@ class AppController extends ChangeNotifier {
   if(!_ready)throw StateError('Player not ready');
   if(expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
+  if(_relicSkillMaster!=null)_validateEquipment(working);
   final now=_nowMs;
   _buffCatalog.use(world:working.world,inventory:working.inventory,id:id,expectedSequence:expectedSequence,battleId:battleId,turn:turn,engine:worldEngine,now:now);
   worldEngine.refresh(working.world,worldStats,now,naturalRecovery:_naturalRecoveryFor(working));
@@ -262,6 +265,7 @@ class AppController extends ChangeNotifier {
   if(!_ready)throw StateError('Player not ready');
   if(expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
+  if(_relicSkillMaster!=null)_validateEquipment(working);
   final now=_nowMs;
   final count=_purificationCatalog.use(world:working.world,inventory:working.inventory,id:id,expectedSequence:expectedSequence,battleId:battleId,turn:turn,engine:worldEngine,now:now);
   worldEngine.refresh(working.world,worldStats,now,naturalRecovery:_naturalRecoveryFor(working));
@@ -583,6 +587,7 @@ class AppController extends ChangeNotifier {
   if(!_ready)throw StateError('Player not ready');
   if(expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
+  if(_relicSkillMaster!=null)_validateEquipment(working);
   _skillCatalog.validateBattle(working.world,working.skills);
   final now=_nowMs;
   _skillCatalog.executeActive(worldEngine,working.world,working.skills,id,battleId,turn,now);

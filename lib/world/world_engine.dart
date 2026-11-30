@@ -256,6 +256,7 @@ class WorldBattle {
   _scaleAttack(base.physical,min(30000,effects.physical+runtime.lowHpMagnitude));
   _scaleAttack(base.magic,min(30000,effects.magic+runtime.lowHpMagnitude));
  }
+ Map<RelicEffect,RelicResolvedEffect> get relicEffects=>_relicRecovery?.effects??const {};
  Map<RelicEffect,int> get relicUses=>_relicRecovery?.uses??const {};
  final List<ExBattleAttack> _exAttacks;
  List<ExBattleAttack> get exAttacks=>List.unmodifiable(_exAttacks);
@@ -611,6 +612,7 @@ class WorldEngine {
  String? unavailable(WorldState w,WorldCommand command){
   final b=w.battle;
   if(b==null)return '戦闘中ではありません';
+  if(b._relicRecovery!=null&&b.turnLimitReached&&command!=WorldCommand.retreat)return 'ターン上限';
   if(_canDamage(command)){
    final reason=victoryRewardUnavailable(w,b.encounter);
    if(reason!=null)return reason;

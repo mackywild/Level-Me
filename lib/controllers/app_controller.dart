@@ -49,6 +49,7 @@ class AppController extends ChangeNotifier {
  void _validateEquipment(AppStateData state){
   equipmentCatalog.validateLoadout(state.inventory);
   if(trialEconomy==null&&state.world.approvedEconomyVersion!=null)throw const FormatException('Approved economy trial unavailable');
+  if(trialEconomy!=null&&state.world.approvedEconomyVersion==null&&state.world.battle!=null)throw const FormatException('Cannot migrate active battle to approved economy');
   if(state.inventory.equipmentSkillSeed!=null&&_equipmentSkillMaster==null)throw StateError('Equipment skill master unavailable');
   _validateEquipmentSkillInventory(state.inventory);
   final battle=state.world.battle;
@@ -86,7 +87,7 @@ class AppController extends ChangeNotifier {
  bool get hasAbyssMaster=>_abyssMaster!=null;
  CompendiumView get compendiumView=>(_abyssMaster?.compendium??CompendiumCatalog.production).view(_state.inventory);
  void configureAbyssMaster(AbyssMaster master){
-  if(_exEquipmentPolicy!=null||_relicSkillMaster!=null)throw StateError('Trial policy cannot configure production master');
+  if(_exEquipmentPolicy!=null||_relicSkillMaster!=null||trialEconomy!=null)throw StateError('Trial policy cannot configure production master');
   if(_ready||_summonBusy||_abyssMaster!=null)throw StateError('Cannot replace master while active');
   _enhancementPolicy.validateMaterials((recipe){
    final material=master.supply(recipe.materialId);

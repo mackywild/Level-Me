@@ -1,0 +1,155 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:level_me/controllers/app_controller.dart';
+import 'package:level_me/models/app_state.dart';
+import 'package:level_me/services/local_store.dart';
+import 'package:level_me/world/abyss_approved_economy.dart';
+import 'package:level_me/world/abyss_approved_skill_catalog.dart';
+import 'package:level_me/world/abyss_equipment.dart';
+import 'package:level_me/world/abyss_inventory.dart';
+import 'package:level_me/world/abyss_master.dart';
+import 'package:level_me/world/abyss_relic_skill_master.dart';
+import 'package:level_me/world/world_catalog.dart';
+import 'package:level_me/world/world_engine.dart';
+
+class _FailStore extends LocalStore{
+ _FailStore(Directory directory):super(directory:directory);
+ bool fail=false;
+ @override Future<void> save(AppStateData state)async{
+  if(fail)throw StateError('Injected pre-write failure');
+  await super.save(state);
+ }
+}
+class _Seed implements Random{
+ @override int nextInt(int max)=>5%max;
+ @override double nextDouble()=>0.5;
+ @override bool nextBool()=>false;
+}
+void main(){
+ const start=1700000000000;
+ final raw=jsonDecode(File(AbyssMaster.assetPath).readAsStringSync()) as Map<String,dynamic>;
+ final master=AbyssMaster.fromJson(jsonEncode({...raw,'enabled':true}));
+ final economy=AbyssApprovedEconomy.trial(master);
+ final ordinary=AbyssApprovedSkillCatalog.ordinary(),relic=AbyssApprovedSkillCatalog.relic();
+ AppController make(LocalStore store,int Function() now)=>AppController(store,equipmentCatalog:master.equipment,summonCatalog:master.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_Seed(),clockMs:now);
+ setUpAll(()=>WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync()));
+ test('Q124–129: 4希少度全20段階/52商品/交換解放/還元/非増殖',(){
+  expect(AbyssApprovedEconomy.productionEnabled,false);
+  expect(()=>AbyssApprovedEconomy.trial(AbyssMaster.fromJson(jsonEncode(raw))),throwsArgumentError);
+  expect(economy.shop.offers.length,52);
+  for(var i=0;i<4;i++){
+   final rank=EquipmentRarity.values[i],id=AbyssApprovedEconomy.primary[i];
+   final w=WorldState(gold:10000,magicCrystals:100),inv=AbyssInventory();
+   if(i==2)w.cleared.add('p01_main');
+   if(i==3)w.cleared.add('p12_main');
+   final offer=economy.shop.offers.firstWhere((o)=>o.isEquipment&&o.requiredRarity==rank);
+   economy.shop.purchase(world:w,inventory:inv,offerId:offer.id,expectedSequence:0,equipmentCatalog:master.equipment);
+   final item=inv.equipment.values.single;
+   expect(item.enhancement,0);
+   inv.addStack(id,210);
+   for(var level=0;level<20;level++){
+    final recipe=economy.enhancement.recipeFor(rank,level)!;
+    expect(recipe.quantity,level+1);expect(recipe.gold,2<<i);
+    economy.enhancement.enhance(world:w,inventory:inv,catalog:master.equipment,id:item.id,expectedLevel:level);
+   }
+   expect(inv.stacks[id]??0,0);expect(w.gold,10000-20*(2<<i));
+   final reward=economy.dismantle.dismantle(world:w,inventory:inv,catalog:master.equipment,id:item.id,expectedLevel:20);
+   expect(reward.refundedMaterials,{id:21});expect(inv.stacks[id],22);
+   expect(w.magicCrystals,100-(8<<i)+(1<<i));
+   inv.addStack(AbyssApprovedEconomy.secondary[i],1);
+   final before=w.gold;
+   economy.shop.purchase(world:w,inventory:inv,offerId:'shop:exchange_${rank.name}',expectedSequence:1,equipmentCatalog:master.equipment);
+   expect(inv.stacks[id],23);expect(w.gold,before);expect(inv.stacks[AbyssApprovedEconomy.secondary[i]]??0,0);
+   economy.shop.purchase(world:w,inventory:inv,offerId:'shop:material_${rank.name}',expectedSequence:2,equipmentCatalog:master.equipment);
+   expect(inv.stacks[id],24);expect(w.gold,before-(2<<i));
+  }
+  final locked=WorldState(gold:1000,magicCrystals:100),inv=AbyssInventory();
+  for(final id in ['shop:material_sr','shop:exchange_sr','shop:spirit_staff']){
+   expect(()=>economy.shop.purchase(world:locked,inventory:inv,offerId:id,expectedSequence:0,equipmentCatalog:master.equipment),throwsStateError);
+  }
+  expect(locked.shopSequence,0);expect(locked.gold,1000);expect(locked.magicCrystals,100);
+ });
+ test('Q128: 全12戦の素材報酬と福運整数境界',(){
+  final stats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);
+  for(var stage=1;stage<=3;stage++){
+   final prefix='p0$stage';
+   for(final (suffix,base) in [('main',0),('hunt',1),('explore',1),('elite',2)]){
+    for(final bonus in [0,4999,5000,9999,10000]){
+     final id='${prefix}_$suffix',encounter=WorldCatalog.byId(id);
+     final b=WorldBattle(id:1,encounterId:id,stats:stats,enemyHp:0,encounterSnapshot:encounter,equipmentEffects:BattleEquipmentEffects(reward:bonus));
+     final expected=base*(10000+bonus)~/10000;
+     final inv=AbyssInventory();
+     economy.rewardVictory(inv,b);
+     expect(inv.stacks,expected==0?{}:{AbyssApprovedEconomy.primary[stage-1]:expected});
+    }
+   }
+  }
+ });
+ test('Q130: 共有30分・実回復時だけ消費・撤退/復元/時計逆行・境界',()async{
+  var now=start;
+  final dir=await Directory.systemTemp.createTemp('approved-economy-');addTearDown(()=>dir.delete(recursive:true));
+  final store=_FailStore(dir),c=make(store,()=>now);addTearDown(c.dispose);await c.initialize();
+  expect(c.state.world.approvedEconomyVersion,1);
+  expect(c.state.world.toJson()['version'],2);
+  c.state.world.magicCrystals=32;c.state.world.gold=100;
+  c.state.inventory.addStack('item:alloy',30);
+  await store.save(c.state);
+  await c.purchaseWorldOffer('shop:iron_charm',0,expectedGeneration:c.restoreGeneration);
+  final item=c.state.inventory.equipment.values.single;
+  for(var level=0;level<5;level++){await c.enhanceWorldItem(item.id,level,expectedGeneration:c.restoreGeneration);}
+  expect(c.state.inventory.equipmentSkillHistories[item.id]!.grants.single.skillId,'equipment_relic_skill:battle_start_heal');
+  await c.equipWorldItem(item.id,expectedGeneration:c.restoreGeneration);
+  await c.startWorldBattle('p01_main'); // full HP does not consume the timer.
+  expect(c.state.world.lastRelicHealAt,isNull);
+  var b=c.state.world.battle!;
+  await c.worldCommand(WorldCommand.retreat,b.id,b.turn,expectedGeneration:c.restoreGeneration);
+  c.state.world.hp=20;c.state.world.hpAt=now;await store.save(c.state);
+  final file=File('${dir.path}/${LocalStore.fileName}'),before=await file.readAsString();
+  store.fail=true;
+  await expectLater(c.startWorldBattle('p01_main'),throwsStateError);
+  expect(await file.readAsString(),before);expect(c.state.world.lastRelicHealAt,isNull);
+  store.fail=false;
+  await c.startWorldBattle('p01_main');
+  final hp=c.state.world.hp;
+  expect(hp,greaterThan(20));expect(c.state.world.lastRelicHealAt,start);
+  b=c.state.world.battle!;await c.worldCommand(WorldCommand.retreat,b.id,b.turn,expectedGeneration:c.restoreGeneration);
+  final reopened=make(LocalStore(directory:dir),()=>now);addTearDown(reopened.dispose);await reopened.initialize();
+  for(final at in [start,start-1,start+WorldEngine.hpInterval-1]){
+   now=at;
+   // Fix natural-recovery timestamp to isolate the relic cooldown.
+   reopened.state.world.hp=20;reopened.state.world.hpAt=now;
+   await reopened.startWorldBattle('p01_main');
+   expect(reopened.state.world.hp,20);expect(reopened.state.world.lastRelicHealAt,start);
+   b=reopened.state.world.battle!;await reopened.worldCommand(WorldCommand.retreat,b.id,b.turn,expectedGeneration:reopened.restoreGeneration);
+  }
+  now=start+WorldEngine.hpInterval;
+  reopened.state.world.hp=20;reopened.state.world.hpAt=now;
+  await reopened.startWorldBattle('p01_main');
+  expect(reopened.state.world.hp,hp);expect(reopened.state.world.lastRelicHealAt,now);
+  final saved=await file.readAsString();
+  final disabled=AppController(LocalStore(directory:dir),equipmentCatalog:master.equipment,summonCatalog:master.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,clockMs:()=>now);
+  addTearDown(disabled.dispose);await expectLater(disabled.initialize(),throwsFormatException);
+  expect(await file.readAsString(),saved);
+ });
+ test('Q128: Controller勝利素材の保存前障害・再起動・重複要求拒否',()async{
+  final dir=await Directory.systemTemp.createTemp('approved-reward-');addTearDown(()=>dir.delete(recursive:true));
+  final store=_FailStore(dir),c=make(store,()=>start);addTearDown(c.dispose);await c.initialize();
+  await c.startWorldBattle('p01_main');
+  var b=c.state.world.battle!;await c.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:c.restoreGeneration);
+  expect(c.state.inventory.stacks,isEmpty);
+  await c.startWorldBattle('p01_hunt');b=c.state.world.battle!;
+  final file=File('${dir.path}/${LocalStore.fileName}'),before=await file.readAsString();
+  store.fail=true;
+  await expectLater(c.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:c.restoreGeneration),throwsStateError);
+  expect(await file.readAsString(),before);expect(c.state.inventory.stacks,isEmpty);
+  store.fail=false;
+  await c.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:c.restoreGeneration);
+  expect(c.state.inventory.stacks,{'item:iron':1});
+  await expectLater(c.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:c.restoreGeneration),throwsStateError);
+  final restarted=make(LocalStore(directory:dir),()=>start);addTearDown(restarted.dispose);await restarted.initialize();
+  expect(restarted.state.inventory.stacks,{'item:iron':1});
+  expect(restarted.state.world.gold,55);
+ });
+}

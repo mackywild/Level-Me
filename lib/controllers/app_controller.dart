@@ -35,7 +35,8 @@ import '../world/abyss_summon.dart';
 import '../world/abyss_summon_transaction.dart';
 class AppController extends ChangeNotifier {
  AppController(this._store,{PortableBackup? portableBackup,EquipmentCatalog? equipmentCatalog,SummonCatalog? summonCatalog,Random? summonRandom,Random? legacyRewardRandom,Future<AbyssMaster> Function()? loadAbyssMaster,EnhancementPolicy? enhancementPolicy,EquipmentSkillMaster? equipmentSkillMaster,ExEquipmentTransactionPolicy? exEquipmentPolicy,RelicSkillMaster? relicSkillMaster,Random? equipmentSkillSeedRandom,DismantlePolicy? dismantlePolicy,ShopCatalog? shopCatalog,ConsumableCatalog? consumableCatalog,BuffCatalog? buffCatalog,PurificationCatalog? purificationCatalog,SkillCatalog? skillCatalog,int Function()? clockMs,this.enhancementScaling=const EnhancementScaling.disabled()}):_relicSkillMaster=relicSkillMaster,_exEquipmentPolicy=exEquipmentPolicy,_equipmentSkillMaster=equipmentSkillMaster??exEquipmentPolicy?.master.randomMaster,_equipmentSkillSeedRandom=equipmentSkillSeedRandom??Random.secure(),_skillCatalog=skillCatalog??SkillCatalog.production,_purificationCatalog=purificationCatalog??PurificationCatalog.production,_buffCatalog=buffCatalog??BuffCatalog.production,_clockMs=clockMs??_systemClockMs,_consumableCatalog=consumableCatalog??ConsumableCatalog.production,_shopCatalog=shopCatalog??ShopCatalog.production,_dismantlePolicy=dismantlePolicy??DismantlePolicy.production,_enhancementPolicy=enhancementPolicy??EnhancementPolicy.production,_loadAbyssMaster=loadAbyssMaster,_summonRandom=summonRandom,_legacyRewardRandom=legacyRewardRandom,_portableBackup=portableBackup,_equipmentCatalog=equipmentCatalog??EquipmentCatalog.production {
-  if(relicSkillMaster!=null&&(equipmentSkillMaster==null||exEquipmentPolicy!=null||loadAbyssMaster!=null))throw ArgumentError('Relic trial requires ordinary master without EX or production loader');
+  if(relicSkillMaster!=null&&(_equipmentSkillMaster==null||loadAbyssMaster!=null||(exEquipmentPolicy!=null&&!identical(exEquipmentPolicy.trialRelicMaster,relicSkillMaster))))throw ArgumentError('Relic trial requires matching ordinary/EX master without production loader');
+  if(exEquipmentPolicy?.trialRelicMaster!=null&&!identical(exEquipmentPolicy!.trialRelicMaster,relicSkillMaster))throw ArgumentError('EX relic trial master mismatch');
   if(exEquipmentPolicy!=null&&(!identical(_equipmentSkillMaster,exEquipmentPolicy.master.randomMaster)||loadAbyssMaster!=null))throw ArgumentError('EX test policy master mismatch');
   _summonEngine=SummonEngine(catalog:summonCatalog??SummonCatalog.production,equipmentCatalog:this.equipmentCatalog,random:summonRandom);
   _store.validatePlayer=_validateEquipment;
@@ -404,7 +405,7 @@ class AppController extends ChangeNotifier {
   try{ex.requireManualSelection(_state.inventory,selection);return null;}catch(_){return '未装着または登録できないEXスキル';}
  }
  String? exBattleUnavailable(){
-  try{_exEquipmentPolicy?.requireBattleReady(_state.inventory);return null;}catch(_){return '未接続のEX任意効果があります';}
+  try{_exEquipmentPolicy?.requireBattleReady(_state.inventory);return null;}on StateError catch(e){return e.message=='EX manual and relic trial mixing unavailable'?'EX任意効果と魔遺物の同時発動は未対応':'未接続のEX任意効果があります';}catch(_){return '未接続のEX任意効果があります';}
  }
  void _validateEquipmentSkillInventory(AbyssInventory inventory){
   final ex=_exEquipmentPolicy;

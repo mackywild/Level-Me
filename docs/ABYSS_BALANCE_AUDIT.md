@@ -1,5 +1,7 @@
 # 深淵召喚 有効化前のバランス検証
 
+> 履歴資料（v1時点）。Q116〜123承認後の現行v2候補・入手・バランスは [N〜SSR装備・武器・入手設計](ABYSS_PROLOGUE_EQUIPMENT_PROPOSAL.md) を参照。本番無効は維持。
+
 対象: 現行の abyss_master.json（未承認32種）と world_encounters.json（ST01〜03、12戦）。本資料はコード・マスターに基づく検証と提案であり、正式性能承認ではない。
 
 ## 装備性能

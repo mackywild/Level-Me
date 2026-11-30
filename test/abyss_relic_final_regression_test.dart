@@ -105,19 +105,40 @@ void main(){
   expect(jsonEncode(reopened.state.world.toJson()),saved);
   final next=reopened.state.world.battle!;
   await expectLater(reopened.worldCommand(WorldCommand.guard,next.id,next.turn,expectedGeneration:reopened.restoreGeneration+1),throwsStateError);
+  // Reproduce the stochastic victory from the same saved battle RNG.
+  final expected=WorldState.fromJson(jsonDecode(jsonEncode(reopened.state.world.toJson())) as Map<String,dynamic>);
+  final lifeBefore=expected.lifespan,ticketsBefore=expected.summonTickets;
+  reopened.worldEngine.act(expected,WorldCommand.claw,next.id,next.turn,now);
+  reopened.worldEngine.refresh(expected,reopened.worldStats,now);
+  expect(expected.battle,isNull);
+  expect(expected.summonTickets,ticketsBefore+3);
+  expect(expected.lifespan-lifeBefore,anyOf(BigInt.zero,BigInt.from(7)));
+  final combatStore=_FailStore(dir),combat=make(combatStore);addTearDown(combat.dispose);await combat.initialize();
+  final snapshot=jsonEncode(combat.state.toJson()),original=await primary.readAsString();
+  combatStore.fail=true;
+  await expectLater(combat.worldCommand(WorldCommand.claw,next.id,next.turn,expectedGeneration:combat.restoreGeneration),throwsStateError);
+  expect(jsonEncode(combat.state.toJson()),snapshot);expect(await primary.readAsString(),original);
+  combatStore.fail=false;
+  final victory=combat.worldCommand(WorldCommand.claw,next.id,next.turn,expectedGeneration:combat.restoreGeneration);
+  final duplicate=expectLater(combat.worldCommand(WorldCommand.claw,next.id,next.turn,expectedGeneration:combat.restoreGeneration),throwsStateError);
+  await victory;await duplicate;
+  expect(combat.state.world.toJson(),expected.toJson());
+  final rewarded=make(LocalStore(directory:dir));addTearDown(rewarded.dispose);await rewarded.initialize();
+  expect(rewarded.state.world.toJson(),expected.toJson());
+  await rewarded.startWorldBattle('p01_hunt');
   // At an extreme but structurally valid persisted boundary only retreat is available.
   final raw=jsonDecode(await primary.readAsString()) as Map<String,dynamic>;
   const max=RelicRecoveryBattleRuntime.maxExpandedTurn;
   raw['world']['battle']['turn']=max;raw['world']['battle']['relicRecovery']['lastEvent']=2*max-1;
   await File('${primary.path}.bak').writeAsString(jsonEncode(raw));
-  await reopened.restoreBackup();
-  final last=reopened.state.world.battle!,gen=reopened.restoreGeneration;
-  expect(reopened.worldEngine.unavailable(reopened.state.world,WorldCommand.guard),'ターン上限');
-  expect(reopened.worldEngine.unavailable(reopened.state.world,WorldCommand.retreat),isNull);
-  await reopened.worldCommand(WorldCommand.retreat,last.id,last.turn,expectedGeneration:gen);
-  expect(reopened.state.world.battle,isNull);
+  await rewarded.restoreBackup();
+  final last=rewarded.state.world.battle!,gen=rewarded.restoreGeneration;
+  expect(rewarded.worldEngine.unavailable(rewarded.state.world,WorldCommand.guard),'ターン上限');
+  expect(rewarded.worldEngine.unavailable(rewarded.state.world,WorldCommand.retreat),isNull);
+  await rewarded.worldCommand(WorldCommand.retreat,last.id,last.turn,expectedGeneration:gen);
+  expect(rewarded.state.world.battle,isNull);
   final finalController=make(LocalStore(directory:dir));addTearDown(finalController.dispose);await finalController.initialize();
   expect(finalController.state.world.battle,isNull);
-  expect(finalController.state.inventory.toJson(),reopened.state.inventory.toJson());
+  expect(finalController.state.inventory.toJson(),rewarded.state.inventory.toJson());
  });
 }

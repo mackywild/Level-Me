@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "releaseApproved": false,
+  "gates": [
+    {
+      "id": "G1",
+      "status": "open",
+      "remaining": "継続個体供給と正式経済の全経路",
+      "evidence": []
+    },
+    {
+      "id": "G2",
+      "status": "open",
+      "remaining": "共有30分仕様の確定・実プレイ実測",
+      "evidence": []
+    },
+    {
+      "id": "G3",
+      "status": "open",
+      "remaining": "全効果・回復・薬・時間権能の混在",
+      "evidence": []
+    },
+    {
+      "id": "G4",
+      "status": "open",
+      "remaining": "後続章・EX個別・EX魔遺物正式実装",
+      "evidence": []
+    },
+    {
+      "id": "G5",
+      "status": "open",
+      "remaining": "保存真正性・全移行・旧reader",
+      "evidence": []
+    },
+    {
+      "id": "G6",
+      "status": "open",
+      "remaining": "全競合・実機/画面・障害検証",
+      "evidence": []
+    },
+    {
+      "id": "G7",
+      "status": "open",
+      "remaining": "全main CI・実機記録・署名・承認",
+      "evidence": []
+    }
+  ]
+}

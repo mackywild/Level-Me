@@ -1,4 +1,9 @@
 import 'abyss_dismantle.dart';
+import 'abyss_equipment.dart';
+import 'abyss_ex_equipment_transaction.dart';
+import 'abyss_approved_skill_catalog.dart';
+import 'abyss_relic_skill_master.dart';
+import 'abyss_relic_enhancement_draw.dart';
 import 'abyss_equipment_enhancement_draw.dart';
 import 'abyss_equipment_skill_master.dart';
 import 'abyss_enhancement.dart';
@@ -51,8 +56,32 @@ class AbyssApprovedEconomy {
   return AbyssApprovedEconomy._(master,enhancement,dismantle,ShopCatalog(offers));
  }
  /// No automatic migration of old paid histories with unknown recipe provenance.
- void validateInventory(AbyssInventory inventory,EquipmentSkillMaster skills){
+ void validateTrialCatalogs(EquipmentCatalog catalog,EquipmentSkillMaster skills,RelicSkillMaster relic,{ExEquipmentTransactionPolicy? ex}){
+  final expected=AbyssApprovedSkillCatalog.ordinary().entries;
+  final actual=skills.entries;
+  if(actual.length!=expected.length)throw const FormatException('Approved ordinary skill mismatch');
+  for(var i=0;i<expected.length;i++){
+   final a=actual[i],b=expected[i];
+   if(a.id!=b.id||a.effect!=b.effect||a.pool!=b.pool||a.rarity!=b.rarity||a.perLevel!=b.perLevel)throw const FormatException('Approved ordinary skill mismatch');
+  }
+  if(RelicEnhancementDraw.fingerprint(relic)!=RelicEnhancementDraw.fingerprint(AbyssApprovedSkillCatalog.relic()))throw const FormatException('Approved relic skill mismatch');
+  for(final original in master.equipment.definitions){
+   final item=catalog.find(original.id);
+   if(item==null||item.name!=original.name||item.slot!=original.slot||item.rarity!=original.rarity||item.physical!=original.physical||item.magic!=original.magic||item.defense!=original.defense)throw const FormatException('Approved equipment definition mismatch');
+  }
+  for(final item in catalog.definitions){
+   if(master.equipment.find(item.id)!=null)continue;
+   if(item.rarity!=EquipmentRarity.ex||ex==null||ex.master.layouts[item.id]?.slot!=item.slot||ex.recipe(item.id)==null)throw const FormatException('Unregistered economy equipment');
+  }
+ }
+ void validateInventory(AbyssInventory inventory,EquipmentSkillMaster skills,{ExEquipmentTransactionPolicy? ex}){
+
   for(final item in inventory.equipment.values){
+   if(item.rarity==EquipmentRarity.ex){
+    if(ex==null)throw const FormatException('EX economy policy missing');
+    // EX histories and both material schedules are verified by the EX policy.
+    continue;
+   }
    final definition=master.equipment.find(item.masterId);
    if(definition==null||definition.rarity!=item.rarity||definition.slot!=item.slot)throw const FormatException('Approved economy equipment mismatch');
    final costs=inventory.enhancementCostsFor(item.id);
@@ -66,12 +95,20 @@ class AbyssApprovedEconomy {
  }
  /// Snapshot reward rate, exact approved encounter IDs only.
  Map<String,int> materialReward(WorldBattle battle){
-  final e=battle.encounter;
+  return materialRewardFor(battle.encounter,battle.equipmentEffects?.reward??0);
+ }
+ Map<String,int> materialRewardFor(WorldEncounter e,int bonus){
   if(e.main||e.stage<1||e.stage>3)return const {};
   final stage=e.stage.toString().padLeft(2,'0');
   final amount=e.id=='p${stage}_elite'?2:e.id=='p${stage}_hunt'||e.id=='p${stage}_explore'?1:0;
   if(amount==0)return const {};
-  return {primary[e.stage-1]:WorldEngine.equipmentRewardAmount(amount,battle.equipmentEffects?.reward??0)};
+  return {primary[e.stage-1]:WorldEngine.equipmentRewardAmount(amount,bonus)};
+ }
+ String? rewardUnavailable(AbyssInventory inventory,WorldEncounter encounter,int bonus){
+  for(final e in materialRewardFor(encounter,bonus).entries){
+   if((inventory.stacks[e.key]??0)>WorldEngine.maxRewardResource-e.value)return '素材報酬が所持上限を超えます';
+  }
+  return null;
  }
  void rewardVictory(AbyssInventory inventory,WorldBattle battle){
   if(battle.enemyHp!=0)throw StateError('Material reward requires victory');

@@ -6,6 +6,7 @@ import 'package:level_me/controllers/app_controller.dart';
 import 'package:level_me/models/app_state.dart';
 import 'package:level_me/services/local_store.dart';
 import 'package:level_me/world/abyss_approved_skill_catalog.dart';
+import 'package:level_me/world/abyss_approved_economy.dart';
 import 'package:level_me/world/abyss_dismantle.dart';
 import 'package:level_me/world/abyss_enhancement.dart';
 import 'package:level_me/world/abyss_equipment.dart';
@@ -166,6 +167,41 @@ void main(){
   final duplicate=expectLater(restarted.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:restarted.restoreGeneration),throwsStateError);
   await victory;await duplicate;
   expect(restarted.state.world.battle,isNull);expect(restarted.state.world.gold,230);
+ });
+ test('RV-270: 正式経済とEX任意v14を同じControllerで保存・復元・勝利報酬',() async{
+  final economy=AbyssApprovedEconomy.trial(approved);
+  final dir=await Directory.systemTemp.createTemp('economy-ex-');addTearDown(()=>dir.delete(recursive:true));
+  AppController integrated(LocalStore store)=>AppController(store,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,exEquipmentPolicy:policy(manualMixed:true),trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
+  final store=_FaultStore(dir),c=integrated(store);addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=100;c.state.world.magicCrystals=30;c.state.inventory.addStack(iron,20);c.state.inventory.addStack(special,1);
+  c.state.world.cleared.add('p01_main');await store.save(c.state);
+  await c.purchaseWorldOffer('shop:iron_charm',0,expectedGeneration:c.restoreGeneration);
+  final id=c.state.inventory.equipment.values.single.id;
+  final sword=await c.acquireExWorldItem('ex_offer:trial_sword',1,expectedGeneration:c.restoreGeneration);
+  for(var i=0;i<5;i++){await c.enhanceWorldItem(id,i,expectedGeneration:c.restoreGeneration);}
+  await c.enhanceWorldItem(sword.id,0,expectedGeneration:c.restoreGeneration);
+  expect(c.state.world.gold,78);expect(c.state.world.magicCrystals,9);
+  expect(c.state.inventory.stacks[iron],4);
+  await c.equipWorldItem(id,expectedGeneration:c.restoreGeneration);
+  await c.equipWorldItem(sword.id,expectedGeneration:c.restoreGeneration);
+  await c.setExManualSkillSlot(0,instanceId:sword.id,skillId:manual.id,expectedGeneration:c.restoreGeneration);
+  await c.startWorldBattle('p01_hunt');
+  final b=c.state.world.battle!;
+  expect(b.executionVersion,14);expect(c.state.world.approvedEconomyVersion,1);
+  final file=File('${dir.path}/${LocalStore.fileName}'),saved=await file.readAsString();
+  for(final field in ['exAttacks','relicRecovery']){
+   final payload=jsonDecode(saved) as Map<String,dynamic>;
+   (payload['world']['battle'] as Map).remove(field);
+   expect(()=>AppStateData.fromJson(payload),throwsFormatException);
+  }
+  final reopened=integrated(LocalStore(directory:dir));addTearDown(reopened.dispose);await reopened.initialize();
+  expect(reopened.state.world.battle!.toJson(),b.toJson());
+  await reopened.useBattleExSkill(0,b.id,b.turn,expectedGeneration:reopened.restoreGeneration);
+  expect(reopened.state.world.battle,isNull);expect(reopened.state.inventory.stacks['item:iron'],1);
+  expect(reopened.state.world.gold,93);
+  await expectLater(reopened.useBattleExSkill(0,b.id,b.turn,expectedGeneration:reopened.restoreGeneration),throwsStateError);
+  final again=integrated(LocalStore(directory:dir));addTearDown(again.dispose);await again.initialize();
+  expect(again.state.inventory.stacks['item:iron'],1);expect(again.state.world.gold,93);
  });
  test('実v1アセットの10連保留: v2への復元、保証/天井結果保持・再抽選なし',() async{
   final oldRaw=jsonDecode(File('test/fixtures/abyss_master_v1.json').readAsStringSync()) as Map<String,dynamic>;

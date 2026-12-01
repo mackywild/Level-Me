@@ -71,6 +71,65 @@ void main(){
   }
   expect(locked.shopSequence,0);expect(locked.gold,1000);expect(locked.magicCrystals,100);
  });
+ test('RV-268: 全52商品の実ファイル取引、世代/再試行/排他支払',()async{
+  final dir=await Directory.systemTemp.createTemp('all-shop-');addTearDown(()=>dir.delete(recursive:true));
+  final store=_FailStore(dir),c=make(store,()=>start);addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=10000;c.state.world.magicCrystals=10000;
+  for(final id in AbyssApprovedEconomy.secondary){c.state.inventory.addStack(id,1);}
+  await store.save(c.state);
+  final file=File('${dir.path}/${LocalStore.fileName}');
+  for(final offer in economy.shop.offers){
+   final seq=c.state.world.shopSequence,gen=c.restoreGeneration;
+   if(offer.requiredRarity!.index>EquipmentRarity.r.index){
+    final before=await file.readAsString();
+    await expectLater(c.purchaseWorldOffer(offer.id,seq,expectedGeneration:gen),throwsStateError);
+    expect(await file.readAsString(),before);
+   }
+  }
+  c.state.world.cleared.addAll(['p01_main','p12_main']);await store.save(c.state);
+  for(final offer in economy.shop.offers){
+   final seq=c.state.world.shopSequence,gen=c.restoreGeneration,before=await file.readAsString();
+   final gold=c.state.world.gold,crystals=c.state.world.magicCrystals;
+   await expectLater(c.purchaseWorldOffer(offer.id,seq),throwsStateError);
+   await expectLater(c.purchaseWorldOffer(offer.id,seq,expectedGeneration:gen+1),throwsStateError);
+   store.fail=true;
+   await expectLater(c.purchaseWorldOffer(offer.id,seq,expectedGeneration:gen),throwsStateError);
+   expect(await file.readAsString(),before);
+   store.fail=false;
+   await c.purchaseWorldOffer(offer.id,seq,expectedGeneration:gen);
+   expect(c.state.world.shopSequence,seq+1);
+   expect(c.state.world.gold,gold-(offer.isEquipment||offer.materialCostId!=null?0:offer.price));
+   expect(c.state.world.magicCrystals,crystals-(offer.isEquipment?offer.price:0));
+   await expectLater(c.purchaseWorldOffer(offer.id,seq,expectedGeneration:gen),throwsStateError);
+  }
+  expect(c.state.inventory.equipment.length,44);
+  expect(c.state.inventory.equipment.values.every((e)=>e.enhancement==0),true);
+  expect(c.state.world.shopSequence,52);
+  for(final id in AbyssApprovedEconomy.primary){expect(c.state.inventory.stacks[id],2);}
+  for(final id in AbyssApprovedEconomy.secondary){expect(c.state.inventory.stacks[id],isNull);}
+  final restarted=make(LocalStore(directory:dir),()=>start);addTearDown(restarted.dispose);await restarted.initialize();
+  expect(restarted.state.inventory.toJson(),c.state.inventory.toJson());
+  expect(restarted.state.world.shopSequence,52);
+ });
+ test('RV-269: 無消費紅爪で100連勝可能な高物攻境界・連続資源保持',(){
+  final engine=WorldEngine(seedRandom:Random(112));
+  const stats=WorldStats(hp:100,physical:120,magic:45,defense:10,physicalMax:27,magicMax:38,crit:0);
+  final snapshot=RelicEffectSnapshot.resolve(relic,[RelicSkillContribution(skillId:'equipment_relic_skill:victory_life_reward',level:10)]);
+  final world=WorldState(cleared:{'p01_main','p01_hunt'},hp:100,physical:0,magic:0,hpAt:start,energyAt:start);
+  final inv=AbyssInventory();
+  for(var i=0;i<100;i++){
+   engine.start(world,stats,'p01_hunt',start,trialRelicEffects:snapshot);
+   final battle=world.battle!;
+   engine.act(world,WorldCommand.claw,battle.id,battle.turn,start);
+   expect(world.battle,isNull);
+   economy.rewardVictory(inv,battle);
+  }
+  expect(world.physical,0);expect(world.magic,0);expect(world.hp,100);
+  expect(world.gold,1500);expect(inv.stacks['item:iron'],100);
+  expect(world.lifespan%BigInt.from(3),BigInt.zero);
+  expect(world.lifespan,greaterThan(BigInt.zero));
+  expect(world.supplyTickets,0);
+ });
  test('Q128: 全12戦の素材報酬と福運整数境界',(){
   final stats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);
   for(var stage=1;stage<=3;stage++){

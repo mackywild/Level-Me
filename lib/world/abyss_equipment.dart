@@ -34,6 +34,7 @@ class EquipmentCatalog {
  final Map<String,EquipmentDefinition> _entries={};
  // No production definitions until individual item values are approved.
  static final production=EquipmentCatalog(const []);
+ List<EquipmentDefinition> get definitions=>List.unmodifiable(_entries.values);
  EquipmentDefinition? find(String id)=>_entries[id];
  EquipmentDefinition require(EquipmentInstance item){
   final definition=find(item.masterId);

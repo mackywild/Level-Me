@@ -22,10 +22,10 @@ class _AbyssInventoryScreenState extends State<AbyssInventoryScreen>{
   for(final entry in recipe.refundedMaterials.entries)'還元：${widget.controller.summonRewardName(entry.key)} × ${entry.value}',
   if(recipe.magicCrystals>0)'魔晶石 × ${recipe.magicCrystals}',
  ].join(' / ');
- Future<void> _favorite(EquipmentInstance item) async {
+ Future<void> _favorite(EquipmentInstance item,int generation) async {
   if(widget.controller.inventoryBusy||_confirming)return;
   try {
-   await widget.controller.setWorldEquipmentFavorite(item.id,!item.favorite);
+   await widget.controller.setWorldEquipmentFavorite(item.id,!item.favorite,expectedGeneration:generation,expectedFavorite:item.favorite);
    if(mounted)setState(()=>_message=item.favorite?'お気に入りを解除しました':'お気に入りに登録しました');
   }catch(_){
    if(mounted)setState(()=>_message='保護状態を保存できませんでした');
@@ -99,6 +99,7 @@ class _AbyssInventoryScreenState extends State<AbyssInventoryScreen>{
   body:ListenableBuilder(listenable:widget.controller,builder:(context,child){
    final c=widget.controller;
    final inv=c.state.inventory;
+   final generation=c.restoreGeneration;
    final locked=c.inventoryBusy||_confirming||!c.ready||c.state.world.battle!=null;
    final items=inv.equipment.values.where((item)=>
     (!_favoritesOnly||item.favorite)&&(_rarity==null||item.rarity==_rarity)&&
@@ -150,7 +151,7 @@ class _AbyssInventoryScreenState extends State<AbyssInventoryScreen>{
       if(c.dismantleUnavailable(item.id,item.enhancement) case final reason?)Text(reason),
       Wrap(spacing:8,children:[
        TextButton(onPressed:()=>EquipmentSkillDetails.show(context,c,item),child:const Text('スキル詳細')),
-       OutlinedButton(onPressed:locked?null:()=>_favorite(item),child:Text(item.favorite?'お気に入り解除':'お気に入り登録')),
+       OutlinedButton(onPressed:locked?null:()=>_favorite(item,generation),child:Text(item.favorite?'お気に入り解除':'お気に入り登録')),
        FilledButton(onPressed:locked||c.dismantleUnavailable(item.id,item.enhancement)!=null?null:()=>_dismantle(item),child:const Text('分解')),
       ]),
      ]))),

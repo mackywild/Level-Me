@@ -288,6 +288,36 @@ void main(){
   });
  }
 
+ test('正式経済: 復元前の召喚とお気に入り要求は同一ID/sequenceでも拒否',() async{
+  final economy=AbyssApprovedEconomy.trial(approved);
+  final dir=await Directory.systemTemp.createTemp('economy-generation-');
+  addTearDown(()=>dir.delete(recursive:true));
+  final store=LocalStore(directory:dir);
+  final rng=_FixedRandom(0);
+  final c=AppController(store,equipmentCatalog:approved.equipment,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),summonRandom:rng,clockMs:()=>now);
+  addTearDown(c.dispose);await c.initialize();
+  c.state.world.magicCrystals=30;c.state.world.summonTickets=10;
+  c.state.world.cleared.add('p01_main');
+  await store.save(c.state);
+  await c.purchaseWorldOffer('shop:iron_charm',0,expectedGeneration:c.restoreGeneration);
+  final item=c.state.inventory.equipment.values.single,oldGeneration=c.restoreGeneration;
+  final file=File('${dir.path}/${LocalStore.fileName}');
+  await File('${file.path}.bak').writeAsString(await file.readAsString(),flush:true);
+  await c.restoreBackup();
+  expect(c.restoreGeneration,isNot(oldGeneration));
+  final before=jsonEncode(c.state.toJson()),bytes=await file.readAsString(),calls=rng.calls;
+  await expectLater(c.summonWorldItems(SummonPool.equipment,1,0,expectedGeneration:oldGeneration),throwsStateError);
+  await expectLater(c.summonWorldItems(SummonPool.equipment,1,0),throwsStateError);
+  await expectLater(c.setWorldEquipmentFavorite(item.id,true,expectedGeneration:oldGeneration),throwsStateError);
+  await expectLater(c.setWorldEquipmentFavorite(item.id,true),throwsStateError);
+  expect(jsonEncode(c.state.toJson()),before);expect(await file.readAsString(),bytes);expect(rng.calls,calls);
+  await c.setWorldEquipmentFavorite(item.id,true,expectedGeneration:c.restoreGeneration,expectedFavorite:false);
+  expect(c.state.inventory.equipment[item.id]!.favorite,true);
+  await expectLater(c.setWorldEquipmentFavorite(item.id,false,expectedGeneration:c.restoreGeneration,expectedFavorite:false),throwsStateError);
+  final receipt=await c.summonWorldItems(SummonPool.equipment,1,0,expectedGeneration:c.restoreGeneration);
+  expect(receipt.rewards.length,1);
+  expect(c.state.inventory.equipment.length,2);
+ });
  test('実v1アセットの10連保留: v2への復元、保証/天井結果保持・再抽選なし',() async{
   final oldRaw=jsonDecode(File('test/fixtures/abyss_master_v1.json').readAsStringSync()) as Map<String,dynamic>;
   final old=AbyssMaster.fromJson(jsonEncode({...oldRaw,'enabled':true}));

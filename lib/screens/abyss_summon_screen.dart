@@ -17,11 +17,11 @@ class _AbyssSummonScreenState extends State<AbyssSummonScreen>{
   SummonPool.relic=>'魔遺物召喚',
   SummonPool.supplies=>'物資召喚',
  };
- Future<void> _summon(SummonPool pool,int count,int sequence) async {
+ Future<void> _summon(SummonPool pool,int count,int sequence,int generation) async {
   if(_busy||widget.controller.summonBusy)return;
   setState((){_busy=true;_error=null;});
   try {
-   await widget.controller.summonWorldItems(pool,count,sequence);
+   await widget.controller.summonWorldItems(pool,count,sequence,expectedGeneration:generation);
   } catch (_) {
    if(mounted)setState(()=>_error='召喚を完了できませんでした。保留状態と券残高を確認してください。');
   } finally {
@@ -93,8 +93,9 @@ class _AbyssSummonScreenState extends State<AbyssSummonScreen>{
  );
  Widget _action(AppController c,SummonPool pool,int count,int sequence,String label){
   final reason=c.summonUnavailable(pool,count);
+  final generation=c.restoreGeneration;
   return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   FilledButton(onPressed:_busy||reason!=null?null:()=>_summon(pool,count,sequence),child:Text(label)),
+   FilledButton(onPressed:_busy||reason!=null?null:()=>_summon(pool,count,sequence,generation),child:Text(label)),
    if(reason!=null)Text(reason),
   ]);
  }

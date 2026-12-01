@@ -1,13 +1,17 @@
 import 'abyss_inventory.dart';
 import 'abyss_equipment.dart';
 import 'world_engine.dart';
+import 'abyss_summon_transaction.dart';
 
 enum ShopCurrency { gold, magicCrystals }
 
 class ShopOffer {
- const ShopOffer({required this.id,required this.materialId,required this.currency,required this.price,required this.quantity});
- const ShopOffer.equipment({required this.id,required String equipmentId,required this.price}):materialId=equipmentId,currency=ShopCurrency.magicCrystals,quantity=1;
+ const ShopOffer({required this.id,required this.materialId,required this.currency,required this.price,required this.quantity,this.requiredRarity}):materialCostId=null;
+ const ShopOffer.equipment({required this.id,required String equipmentId,required this.price,this.requiredRarity}):materialId=equipmentId,currency=ShopCurrency.magicCrystals,quantity=1,materialCostId=null;
+ const ShopOffer.materialExchange({required this.id,required this.materialId,required String costId,required this.requiredRarity}):materialCostId=costId,currency=ShopCurrency.gold,price=1,quantity=1;
  final String id,materialId;
+ final String? materialCostId;
+ final EquipmentRarity? requiredRarity;
  bool get isEquipment=>materialId.startsWith('equipment:');
  String get rewardId=>materialId;
  final ShopCurrency currency;
@@ -18,6 +22,10 @@ class ShopCatalog {
  ShopCatalog(Iterable<ShopOffer> offers){
   for(final offer in offers){
    if(!offer.id.startsWith('shop:')||offer.id.length<=5||!(offer.isEquipment?offer.materialId.length>10&&offer.quantity==1&&offer.currency==ShopCurrency.magicCrystals:offer.materialId.startsWith('item:')&&offer.materialId.length>5)||offer.price<=0||offer.price>1000000||offer.quantity<=0||offer.quantity>1000000||_offers.containsKey(offer.id))throw const FormatException('Invalid shop offer');
+   if(offer.materialCostId case final cost?){
+    if(offer.isEquipment||!cost.startsWith('item:')||cost.length<=5||cost==offer.rewardId||offer.price!=1||offer.quantity!=1)throw const FormatException('Invalid material exchange');
+   }
+   if(offer.requiredRarity!=null&&offer.requiredRarity!.index>EquipmentRarity.ssr.index)throw const FormatException('Invalid shop unlock');
    _offers[offer.id]=offer;
   }
  }
@@ -40,8 +48,10 @@ class ShopCatalog {
   if(next<=world.shopSequence)throw StateError('Shop sequence overflow');
   final offer=_offers[offerId];
   if(offer==null)throw StateError('Shop offer unavailable');
-  final balance=offer.currency==ShopCurrency.gold?world.gold:world.magicCrystals;
-  if(balance<offer.price)throw StateError('Insufficient shop currency');
+  final highest=SummonEngine.highestUnlockedFor(world);
+  if(offer.requiredRarity!=null&&offer.requiredRarity!.index>highest.index)throw StateError('Shop rarity locked');
+  final balance=offer.materialCostId!=null?(inventory.stacks[offer.materialCostId]??0):offer.currency==ShopCurrency.gold?world.gold:world.magicCrystals;
+  if(balance<offer.price)throw StateError(offer.materialCostId==null?'Insufficient shop currency':'Insufficient exchange material');
   if(offer.isEquipment){
    final definition=equipmentCatalog?.find(offer.rewardId);
    // EXは入手時固有スキルの仕様との整合が未確定。
@@ -60,7 +70,9 @@ class ShopCatalog {
   }else{
    inventory.addStack(offer.materialId,offer.quantity);
   }
-  if(offer.currency==ShopCurrency.gold){
+  if(offer.materialCostId case final cost?){
+   inventory.removeStack(cost,offer.price);
+  }else if(offer.currency==ShopCurrency.gold){
    world.gold-=offer.price;
   }else{
    world.magicCrystals-=offer.price;

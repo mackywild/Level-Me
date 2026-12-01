@@ -140,7 +140,8 @@ class SummonEngine {
  final EquipmentCatalog equipmentCatalog;
  final Random _random;
  static const _policy=SummonPolicy();
- EquipmentRarity highestUnlocked(WorldState world)=>world.cleared.contains('p12_main')?EquipmentRarity.ssr:world.cleared.contains('p01_main')?EquipmentRarity.sr:EquipmentRarity.r;
+ static EquipmentRarity highestUnlockedFor(WorldState world)=>world.cleared.contains('p12_main')?EquipmentRarity.ssr:world.cleared.contains('p01_main')?EquipmentRarity.sr:EquipmentRarity.r;
+ EquipmentRarity highestUnlocked(WorldState world)=>highestUnlockedFor(world);
 
  /// 通常抽選のみ。天井・10連保証による確率変化は含めない。
  List<SummonRate> rates(WorldState world,SummonPool pool){

@@ -1,0 +1,824 @@
+{
+  "version": 1,
+  "enabled": false,
+  "equipment": [
+    {
+      "id": "equipment:cloth_cap",
+      "name": "布の頭巾",
+      "slot": "head",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 0,
+      "defense": 1
+    },
+    {
+      "id": "equipment:leather_vest",
+      "name": "革の胴衣",
+      "slot": "body",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 0,
+      "defense": 2
+    },
+    {
+      "id": "equipment:cloth_wrap",
+      "name": "布の手甲",
+      "slot": "arms",
+      "rarity": "n",
+      "physical": 1,
+      "magic": 0,
+      "defense": 0
+    },
+    {
+      "id": "equipment:leather_boots",
+      "name": "革の靴",
+      "slot": "legs",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 0,
+      "defense": 1
+    },
+    {
+      "id": "equipment:iron_ring",
+      "name": "鉄の指輪",
+      "slot": "ring",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 1,
+      "defense": 0
+    },
+    {
+      "id": "equipment:simple_pendant",
+      "name": "素朴な首飾り",
+      "slot": "necklace",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 1,
+      "defense": 0
+    },
+    {
+      "id": "equipment:iron_helm",
+      "name": "鉄の兜",
+      "slot": "head",
+      "rarity": "r",
+      "physical": 0,
+      "magic": 0,
+      "defense": 3
+    },
+    {
+      "id": "equipment:reinforced_vest",
+      "name": "補強革の胴衣",
+      "slot": "body",
+      "rarity": "r",
+      "physical": 0,
+      "magic": 0,
+      "defense": 4
+    },
+    {
+      "id": "equipment:iron_bracer",
+      "name": "鉄の腕甲",
+      "slot": "arms",
+      "rarity": "r",
+      "physical": 3,
+      "magic": 0,
+      "defense": 1
+    },
+    {
+      "id": "equipment:reinforced_boots",
+      "name": "補強革の靴",
+      "slot": "legs",
+      "rarity": "r",
+      "physical": 0,
+      "magic": 0,
+      "defense": 3
+    },
+    {
+      "id": "equipment:crystal_ring",
+      "name": "晶石の指輪",
+      "slot": "ring",
+      "rarity": "r",
+      "physical": 0,
+      "magic": 3,
+      "defense": 0
+    },
+    {
+      "id": "equipment:iron_pendant",
+      "name": "鉄の首飾り",
+      "slot": "necklace",
+      "rarity": "r",
+      "physical": 1,
+      "magic": 2,
+      "defense": 0
+    },
+    {
+      "id": "equipment:beast_bracer",
+      "name": "獣牙の腕甲",
+      "slot": "arms",
+      "rarity": "sr",
+      "physical": 5,
+      "magic": 0,
+      "defense": 2
+    },
+    {
+      "id": "equipment:ancient_ring",
+      "name": "古代石の指輪",
+      "slot": "ring",
+      "rarity": "sr",
+      "physical": 0,
+      "magic": 5,
+      "defense": 1
+    },
+    {
+      "id": "equipment:alloy_vest",
+      "name": "合金の胴衣",
+      "slot": "body",
+      "rarity": "sr",
+      "physical": 0,
+      "magic": 0,
+      "defense": 6
+    },
+    {
+      "id": "equipment:beast_boots",
+      "name": "獣革の靴",
+      "slot": "legs",
+      "rarity": "sr",
+      "physical": 1,
+      "magic": 0,
+      "defense": 4
+    },
+    {
+      "id": "equipment:ancient_helm",
+      "name": "太古の兜",
+      "slot": "head",
+      "rarity": "ssr",
+      "physical": 0,
+      "magic": 2,
+      "defense": 7
+    },
+    {
+      "id": "equipment:ancient_pendant",
+      "name": "太古の首飾り",
+      "slot": "necklace",
+      "rarity": "ssr",
+      "physical": 2,
+      "magic": 8,
+      "defense": 0
+    },
+    {
+      "id": "equipment:underworld_vest",
+      "name": "冥府鉄の胴衣",
+      "slot": "body",
+      "rarity": "ssr",
+      "physical": 0,
+      "magic": 0,
+      "defense": 10
+    },
+    {
+      "id": "equipment:beast_king_bracer",
+      "name": "獣王の腕甲",
+      "slot": "arms",
+      "rarity": "ssr",
+      "physical": 8,
+      "magic": 0,
+      "defense": 3
+    },
+    {
+      "id": "equipment:fragment",
+      "name": "魔石の欠片",
+      "slot": "relic",
+      "rarity": "n",
+      "physical": 0,
+      "magic": 1,
+      "defense": 0
+    },
+    {
+      "id": "equipment:iron_charm",
+      "name": "鉄の護符",
+      "slot": "relic",
+      "rarity": "r",
+      "physical": 1,
+      "magic": 1,
+      "defense": 1
+    },
+    {
+      "id": "equipment:ancient_charm",
+      "name": "古代の護符",
+      "slot": "relic",
+      "rarity": "sr",
+      "physical": 2,
+      "magic": 3,
+      "defense": 2
+    },
+    {
+      "id": "equipment:spirit_charm",
+      "name": "霊晶の護符",
+      "slot": "relic",
+      "rarity": "ssr",
+      "physical": 3,
+      "magic": 5,
+      "defense": 3
+    }
+  ],
+  "supplies": [
+    {
+      "id": "item:iron",
+      "name": "鉄",
+      "rarity": "n",
+      "category": "material"
+    },
+    {
+      "id": "item:leather",
+      "name": "革",
+      "rarity": "n",
+      "category": "material"
+    },
+    {
+      "id": "item:alloy",
+      "name": "合金",
+      "rarity": "r",
+      "category": "material"
+    },
+    {
+      "id": "item:fang",
+      "name": "牙",
+      "rarity": "r",
+      "category": "material"
+    },
+    {
+      "id": "item:ancient_stone",
+      "name": "古代魔石",
+      "rarity": "sr",
+      "category": "material"
+    },
+    {
+      "id": "item:sea_crystal",
+      "name": "海晶",
+      "rarity": "sr",
+      "category": "material"
+    },
+    {
+      "id": "item:spirit_crystal",
+      "name": "霊晶",
+      "rarity": "ssr",
+      "category": "material"
+    },
+    {
+      "id": "item:underworld_iron",
+      "name": "冥府鉄",
+      "rarity": "ssr",
+      "category": "material"
+    }
+  ],
+  "summon": [
+    {
+      "pool": "equipment",
+      "masterId": "equipment:cloth_cap"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:leather_vest"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:cloth_wrap"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:leather_boots"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:iron_ring"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:simple_pendant"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:iron_helm"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:reinforced_vest"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:iron_bracer"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:reinforced_boots"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:crystal_ring"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:iron_pendant"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:beast_bracer"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ancient_ring"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:alloy_vest"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:beast_boots"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ancient_helm"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:ancient_pendant"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:underworld_vest"
+    },
+    {
+      "pool": "equipment",
+      "masterId": "equipment:beast_king_bracer"
+    },
+    {
+      "pool": "relic",
+      "masterId": "equipment:fragment"
+    },
+    {
+      "pool": "relic",
+      "masterId": "equipment:iron_charm"
+    },
+    {
+      "pool": "relic",
+      "masterId": "equipment:ancient_charm"
+    },
+    {
+      "pool": "relic",
+      "masterId": "equipment:spirit_charm"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:iron"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:leather"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:alloy"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:fang"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:ancient_stone"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:sea_crystal"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:spirit_crystal"
+    },
+    {
+      "pool": "supplies",
+      "masterId": "item:underworld_iron"
+    }
+  ],
+  "recoveryEnabled": false,
+  "recovery": [
+    {
+      "id": "item:recovery_hp_20",
+      "name": "HP回復薬（小）",
+      "rarity": "n",
+      "category": "recovery",
+      "target": "hp",
+      "percent": 20
+    },
+    {
+      "id": "item:recovery_hp_50",
+      "name": "HP回復薬（中）",
+      "rarity": "r",
+      "category": "recovery",
+      "target": "hp",
+      "percent": 50
+    },
+    {
+      "id": "item:recovery_hp_100",
+      "name": "HP回復薬（大）",
+      "rarity": "sr",
+      "category": "recovery",
+      "target": "hp",
+      "percent": 100
+    },
+    {
+      "id": "item:recovery_physical_15",
+      "name": "物理回復薬（小）",
+      "rarity": "n",
+      "category": "recovery",
+      "target": "physical",
+      "percent": 15
+    },
+    {
+      "id": "item:recovery_physical_30",
+      "name": "物理回復薬（中）",
+      "rarity": "r",
+      "category": "recovery",
+      "target": "physical",
+      "percent": 30
+    },
+    {
+      "id": "item:recovery_physical_50",
+      "name": "物理回復薬（大）",
+      "rarity": "sr",
+      "category": "recovery",
+      "target": "physical",
+      "percent": 50
+    },
+    {
+      "id": "item:recovery_magic_15",
+      "name": "魔法回復薬（小）",
+      "rarity": "n",
+      "category": "recovery",
+      "target": "magic",
+      "percent": 15
+    },
+    {
+      "id": "item:recovery_magic_30",
+      "name": "魔法回復薬（中）",
+      "rarity": "r",
+      "category": "recovery",
+      "target": "magic",
+      "percent": 30
+    },
+    {
+      "id": "item:recovery_magic_50",
+      "name": "魔法回復薬（大）",
+      "rarity": "sr",
+      "category": "recovery",
+      "target": "magic",
+      "percent": 50
+    },
+    {
+      "id": "item:recovery_all",
+      "name": "全回復薬",
+      "rarity": "ssr",
+      "category": "recovery",
+      "target": "all",
+      "percent": 100
+    }
+  ],
+  "buffEnabled": false,
+  "buffs": [
+    {
+      "id": "item:buff_attack",
+      "name": "攻撃強化薬",
+      "rarity": "r",
+      "category": "buff",
+      "kind": "attack",
+      "percent": 25,
+      "duration": 3
+    },
+    {
+      "id": "item:buff_defense",
+      "name": "防御強化薬",
+      "rarity": "r",
+      "category": "buff",
+      "kind": "defense",
+      "percent": 40,
+      "duration": 3
+    },
+    {
+      "id": "item:buff_regeneration",
+      "name": "再生薬",
+      "rarity": "sr",
+      "category": "buff",
+      "kind": "regeneration",
+      "percent": 5,
+      "duration": 5
+    },
+    {
+      "id": "item:buff_critical",
+      "name": "会心強化薬",
+      "rarity": "sr",
+      "category": "buff",
+      "kind": "critical",
+      "percent": 25,
+      "duration": 3
+    },
+    {
+      "id": "item:buff_evasion",
+      "name": "回避強化薬",
+      "rarity": "sr",
+      "category": "buff",
+      "kind": "evasion",
+      "percent": 20,
+      "duration": 2
+    },
+    {
+      "id": "item:buff_energy_discount",
+      "name": "省力薬",
+      "rarity": "sr",
+      "category": "buff",
+      "kind": "energyDiscount",
+      "percent": 30,
+      "duration": 3
+    },
+    {
+      "id": "item:buff_lethal_protection",
+      "name": "不屈薬",
+      "rarity": "ssr",
+      "category": "buff",
+      "kind": "lethalProtection",
+      "percent": 100,
+      "duration": 1
+    },
+    {
+      "id": "item:buff_regeneration_suppression",
+      "name": "再生封じ薬",
+      "rarity": "sr",
+      "category": "buff",
+      "kind": "regenerationSuppression",
+      "percent": 50,
+      "duration": 3
+    }
+  ],
+  "purificationEnabled": false,
+  "purification": [
+    {
+      "id": "item:purification",
+      "name": "浄化薬",
+      "rarity": "sr",
+      "category": "purification"
+    }
+  ],
+  "skillEnabled": false,
+  "skills": [
+    {
+      "id": "skill:claw",
+      "name": "紅爪",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:swift_fist",
+      "name": "瞬拳",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:double_claw",
+      "name": "双爪",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:heavy_claw",
+      "name": "連爪",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:armor_break",
+      "name": "破甲撃",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:shock",
+      "name": "震撃",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:flurry",
+      "name": "乱舞",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:crimson_flurry",
+      "name": "紅蓮乱舞",
+      "kind": "active",
+      "family": "physical"
+    },
+    {
+      "id": "skill:slow",
+      "name": "時間遅延",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:time_bind",
+      "name": "時縛",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:stop",
+      "name": "時間停止",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:time_seal",
+      "name": "時間封鎖",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:foresight",
+      "name": "未来視",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:time_break",
+      "name": "時間断絶",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:still_field",
+      "name": "静止領域",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:eternal_bind",
+      "name": "永劫拘束",
+      "kind": "active",
+      "family": "time"
+    },
+    {
+      "id": "skill:accelerate",
+      "name": "時間加速",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:flash_step",
+      "name": "瞬動",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:speed_claw",
+      "name": "時速爪",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:afterimage",
+      "name": "残像",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:overdrive",
+      "name": "超加速",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:gale_claws",
+      "name": "疾風乱爪",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:godspeed_field",
+      "name": "神速領域",
+      "kind": "active",
+      "family": "acceleration"
+    },
+    {
+      "id": "skill:wound_repair",
+      "name": "傷時修復",
+      "kind": "active",
+      "family": "repair"
+    },
+    {
+      "id": "skill:body_repair",
+      "name": "肉体修復",
+      "kind": "active",
+      "family": "repair"
+    },
+    {
+      "id": "skill:time_cleanse",
+      "name": "時の浄化",
+      "kind": "active",
+      "family": "repair"
+    },
+    {
+      "id": "skill:rewind",
+      "name": "時間逆行",
+      "kind": "active",
+      "family": "repair"
+    },
+    {
+      "id": "skill:life_rewind",
+      "name": "生命逆行",
+      "kind": "active",
+      "family": "repair"
+    },
+    {
+      "id": "skill:full_repair",
+      "name": "完全修復",
+      "kind": "active",
+      "family": "repair"
+    },
+    {
+      "id": "skill:gluttony",
+      "name": "悪食",
+      "kind": "passive",
+      "family": "predation"
+    },
+    {
+      "id": "skill:time_absorption",
+      "name": "時の吸収",
+      "kind": "passive",
+      "family": "predation"
+    },
+    {
+      "id": "skill:predator_instinct",
+      "name": "捕食本能",
+      "kind": "passive",
+      "family": "predation"
+    },
+    {
+      "id": "skill:time_storage",
+      "name": "時間貯蔵",
+      "kind": "passive",
+      "family": "predation"
+    },
+    {
+      "id": "skill:predator_pressure",
+      "name": "捕食者の威圧",
+      "kind": "passive",
+      "family": "predation"
+    },
+    {
+      "id": "skill:abyss_appetite",
+      "name": "深淵の食欲",
+      "kind": "passive",
+      "family": "predation"
+    },
+    {
+      "id": "skill:crimson_awakening",
+      "name": "紅き覚醒",
+      "kind": "active",
+      "family": "awakening"
+    },
+    {
+      "id": "skill:still_claw",
+      "name": "静止爪撃",
+      "kind": "active",
+      "family": "awakening"
+    },
+    {
+      "id": "skill:chrono_combo",
+      "name": "超時連撃",
+      "kind": "active",
+      "family": "awakening"
+    },
+    {
+      "id": "skill:red_eye",
+      "name": "紅眼解放",
+      "kind": "active",
+      "family": "awakening"
+    },
+    {
+      "id": "skill:spacetime_break",
+      "name": "時空断裂",
+      "kind": "active",
+      "family": "awakening"
+    },
+    {
+      "id": "skill:time_end",
+      "name": "時の終焉",
+      "kind": "active",
+      "family": "awakening"
+    },
+    {
+      "id": "skill:world_collapse",
+      "name": "時界崩壊",
+      "kind": "active",
+      "family": "awakening"
+    }
+  ]
+}

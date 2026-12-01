@@ -8,6 +8,8 @@ import 'abyss_equipment_enhancement_draw.dart';
 import 'abyss_enhancement.dart';
 import 'abyss_ex_equipment_master.dart';
 import 'abyss_inventory.dart';
+import 'abyss_relic_skill_master.dart';
+import 'abyss_relic_enhancement_draw.dart';
 import 'world_engine.dart';
 
 class ExAcquisitionOffer {
@@ -24,7 +26,9 @@ class ExEnhancementRecipe {
 
 /// Explicit injection only. No production offers or recipes.
 class ExEquipmentTransactionPolicy {
- ExEquipmentTransactionPolicy({required this.master,this.enableAutomaticEffects=false,this.enableManualPlanning=false,this.enableManualExecution=false,this.enableManualRecovery=false,required Iterable<String> normalMaterials,required Iterable<String> exMaterials,required Iterable<ExEnhancementRecipe> recipes,required Iterable<ExAcquisitionOffer> offers}){
+ ExEquipmentTransactionPolicy({required this.master,this.trialRelicMaster,this.enableMixedManualRelic=false,this.enableAutomaticEffects=false,this.enableManualPlanning=false,this.enableManualExecution=false,this.enableManualRecovery=false,required Iterable<String> normalMaterials,required Iterable<String> exMaterials,required Iterable<ExEnhancementRecipe> recipes,required Iterable<ExAcquisitionOffer> offers}){
+  if(enableMixedManualRelic&&(trialRelicMaster==null||!enableManualExecution))throw ArgumentError('Mixed manual relic requires explicit trial policy');
+  if(trialRelicMaster!=null&&!enableAutomaticEffects)throw ArgumentError('Relic coexistence requires automatic EX policy');
   if(enableManualRecovery&&!enableManualExecution)throw ArgumentError('EX recovery requires manual execution');
   if(enableManualExecution&&(!enableManualPlanning||!enableAutomaticEffects))throw ArgumentError('EX execution requires planning and automatic policy');
   final normal=normalMaterials.toSet(),special=exMaterials.toSet();
@@ -40,12 +44,21 @@ class ExEquipmentTransactionPolicy {
   }
  }
  final ExEquipmentMaster master;
+ final RelicSkillMaster? trialRelicMaster;
+ final bool enableMixedManualRelic;
+ void _validateRelics(AbyssInventory inventory){
+  final relic=trialRelicMaster;
+  if(relic==null){
+   if(inventory.equipmentSkillHistories.values.any((h)=>h.relicFingerprint!=null))throw const FormatException('Relic coexistence unavailable');
+  }else{RelicEnhancementDraw.validateInventory(inventory,relic);}
+ }
  final bool enableAutomaticEffects,enableManualPlanning,enableManualExecution,enableManualRecovery;
  final _recipes=<String,ExEnhancementRecipe>{};
  final _offers=<String,ExAcquisitionOffer>{};
  ExEnhancementRecipe? recipe(String masterId)=>_recipes[masterId];
  void validateInventory(AbyssInventory inventory,EquipmentCatalog catalog){
-  master.randomMaster.validateNormalInventory(inventory);
+  _validateRelics(inventory);
+  master.randomMaster.validateNormalInventory(inventory,allowRelicHistory:trialRelicMaster!=null);
   for(final item in inventory.equipment.values.where((e)=>e.rarity==EquipmentRarity.ex)){
    catalog.require(item);
    if(inventory.equipped.containsValue(item.id))requireEquippable(inventory,item);
@@ -102,6 +115,9 @@ class ExEquipmentTransactionPolicy {
   throw StateError('EX manual execution not connected');
  }
  void requireBattleReady(AbyssInventory inventory){
+  _validateRelics(inventory);
+  final relic=trialRelicMaster;
+  if(!enableMixedManualRelic&&relic!=null&&inventory.exManualSlots.isNotEmpty&&RelicEnhancementDraw.equipped(inventory,relic)!=null)throw StateError('EX manual and relic trial mixing unavailable');
   for(final id in inventory.equipped.values){
    final item=inventory.equipment[id]!;
    if(item.rarity!=EquipmentRarity.ex)continue;
@@ -132,9 +148,10 @@ class ExEquipmentTransactionPolicy {
   if(jsonEncode(expected.map((a)=>a.definition()).toList())!=jsonEncode(battle.exAttacks.map((a)=>a.definition()).toList()))throw const FormatException('EX battle definition mismatch');
  }
  EquipmentEffectSnapshot snapshot(AbyssInventory inventory){
+  _validateRelics(inventory);
   final random=master.randomMaster.effectPolicy.snapshot(inventory,[
    for(final entry in inventory.equipmentSkillHistories.entries)
-    if(inventory.equipment[entry.key]!.rarity!=EquipmentRarity.ex||enableAutomaticEffects)
+    if(entry.value.relicFingerprint==null&&(inventory.equipment[entry.key]!.rarity!=EquipmentRarity.ex||enableAutomaticEffects))
      for(final grant in entry.value.grants)
       EquipmentSkillGrant(instanceId:entry.key,milestone:grant.milestone,skillId:grant.skillId,level:grant.level),
   ],includeRegisteredEx:enableAutomaticEffects);

@@ -286,16 +286,21 @@ class WorldBattle {
  Map<String,int> get skillCooldowns=>Map.unmodifiable(_skillCooldowns);
  Map<BattleStatus,int> get statuses=>Map.unmodifiable(_statuses);
  Map<BattleBuff,int> get buffs=>Map.unmodifiable(_buffs);
- Map<String,dynamic> toJson()=>{'id':id,'encounterId':encounterId,'stats':stats.toJson(),'enemyHp':enemyHp,'turn':turn,'slowTurns':slowTurns,'acceleratedClaws':acceleratedClaws,'stopCooldown':stopCooldown,'energyRemainder':energyRemainder,'hpRemainder':hpRemainder,'log':log,'rngVersion':BattleRandom.version,'rngState':_rngState,'activeSkills':activeSkills.map((s)=>s.toJson()).toList(),'skillCooldowns':Map<String,int>.of(_skillCooldowns),if(executionVersion!=null)'executionVersion':executionVersion,if(executionVersion!=null)'lifeRewardPercent':lifeRewardPercent,if((executionVersion??0)>=2)'encounterSnapshot':_encounterSnapshot!.toBattleJson(),if((executionVersion??0)>=3)'activeRuleSnapshots':activeSkills.map((s)=>s.rules.toJson(s.id)).toList(),if((executionVersion??0)>=4)'equipmentEffects':equipmentEffects!.toJson(extended:executionVersion==5,hpCooldown:executionVersion==6,statusResistance:executionVersion==7,recoveryReward:(executionVersion??0)>=8),if(executionVersion==9||executionVersion==10)'exAttacks':_exAttacks.map((a)=>a.toJson()).toList(),if(executionVersion==11||executionVersion==12||executionVersion==13)'relicRecovery':_relicRecovery!.toJson(),if(activeSkills.any((s)=>s.effect==ActiveSkillEffect.crimsonAwakening))'awakeningTurns':_awakeningTurns,if(executionVersion!=null||lifeRewardBonuses.isNotEmpty)'lifeRewardBonuses':lifeRewardBonuses.map((b)=>b.name).toList(),if(_rewindHistory case final history?)'rewindHistory':{'turn':turn,'startHp':history.startHp,'previousHp':history.previousHp},'statuses':{for(final entry in _statuses.entries)entry.key.name:entry.value},'buffs':{for(final entry in _buffs.entries)entry.key.name:entry.value}};
+ Map<String,dynamic> toJson()=>{'id':id,'encounterId':encounterId,'stats':stats.toJson(),'enemyHp':enemyHp,'turn':turn,'slowTurns':slowTurns,'acceleratedClaws':acceleratedClaws,'stopCooldown':stopCooldown,'energyRemainder':energyRemainder,'hpRemainder':hpRemainder,'log':log,'rngVersion':BattleRandom.version,'rngState':_rngState,'activeSkills':activeSkills.map((s)=>s.toJson()).toList(),'skillCooldowns':Map<String,int>.of(_skillCooldowns),if(executionVersion!=null)'executionVersion':executionVersion,if(executionVersion!=null)'lifeRewardPercent':lifeRewardPercent,if((executionVersion??0)>=2)'encounterSnapshot':_encounterSnapshot!.toBattleJson(),if((executionVersion??0)>=3)'activeRuleSnapshots':activeSkills.map((s)=>s.rules.toJson(s.id)).toList(),if((executionVersion??0)>=4)'equipmentEffects':equipmentEffects!.toJson(extended:executionVersion==5,hpCooldown:executionVersion==6,statusResistance:executionVersion==7,recoveryReward:(executionVersion??0)>=8),if(executionVersion==9||executionVersion==10||executionVersion==14)'exAttacks':_exAttacks.map((a)=>a.toJson()).toList(),if(executionVersion==11||executionVersion==12||executionVersion==13||executionVersion==14)'relicRecovery':_relicRecovery!.toJson(),if(activeSkills.any((s)=>s.effect==ActiveSkillEffect.crimsonAwakening))'awakeningTurns':_awakeningTurns,if(executionVersion!=null||lifeRewardBonuses.isNotEmpty)'lifeRewardBonuses':lifeRewardBonuses.map((b)=>b.name).toList(),if(_rewindHistory case final history?)'rewindHistory':{'turn':turn,'startHp':history.startHp,'previousHp':history.previousHp},'statuses':{for(final entry in _statuses.entries)entry.key.name:entry.value},'buffs':{for(final entry in _buffs.entries)entry.key.name:entry.value}};
  factory WorldBattle.fromJson(Map<String,dynamic> j){
   final version=_decodeExecutionVersion(j);
   final specs=_decodeActiveSkills(j);
   if((version??0)>=3)ActiveSkillRulesV1.validateSnapshot(j['activeRuleSnapshots'],specs);
-  final attacks=(version==9||version==10)?(j['exAttacks'] as List).map(ExBattleAttack.fromJson).toList():<ExBattleAttack>[];
-  if((version==10)!=attacks.any((a)=>a.attribute==ExAttackAttribute.hpRecovery))throw const FormatException('EX recovery snapshot version mismatch');
-  final battle=WorldBattle(id:j['id'] as int,encounterId:j['encounterId'] as String,stats:WorldStats.fromJson(j['stats'] as Map<String,dynamic>),enemyHp:j['enemyHp'] as int,turn:j['turn'] as int,slowTurns:j['slowTurns'] as int,acceleratedClaws:j['acceleratedClaws'] as int? ?? 0,stopCooldown:j['stopCooldown'] as int? ?? 0,energyRemainder:j['energyRemainder'] as int? ?? 0,hpRemainder:j['hpRemainder'] as int? ?? 0,log:List<String>.from(j['log'] as List),buffs:_decodeBuffs(j),statuses:_decodeStatuses(j),activeSkills:specs,skillCooldowns:_decodeSkillCooldowns(j),rngState:_decodeRng(j),rewindHistory:_decodeRewindHistory(j),lifeRewardBonuses:_decodeLifeRewardBonuses(j),awakeningTurns:_decodeAwakeningTurns(j),executionVersion:version,exAttacks:attacks,relicRecovery:version==11||version==12||version==13?RelicRecoveryBattleRuntime.fromJson(j['relicRecovery'],j['turn'] as int,expanded:version==12||version==13,victoryReward:version==13):null,equipmentEffects:(version??0)>=4?BattleEquipmentEffects.fromJson(j['equipmentEffects'],extended:version==5,hpCooldown:version==6,statusResistance:version==7,recoveryReward:(version??0)>=8):null,lifeRewardPercent:version!=null?j['lifeRewardPercent'] as int:null,encounterSnapshot:(version??0)>=2?WorldEncounter.fromBattleJson(j['encounterSnapshot'] as Map<String,dynamic>,j['encounterId'] as String):null);
+  final attacks=(version==9||version==10||version==14)?(j['exAttacks'] as List).map(ExBattleAttack.fromJson).toList():<ExBattleAttack>[];
+  if(version!=14&&(version==10)!=attacks.any((a)=>a.attribute==ExAttackAttribute.hpRecovery))throw const FormatException('EX recovery snapshot version mismatch');
+  final battle=WorldBattle(id:j['id'] as int,encounterId:j['encounterId'] as String,stats:WorldStats.fromJson(j['stats'] as Map<String,dynamic>),enemyHp:j['enemyHp'] as int,turn:j['turn'] as int,slowTurns:j['slowTurns'] as int,acceleratedClaws:j['acceleratedClaws'] as int? ?? 0,stopCooldown:j['stopCooldown'] as int? ?? 0,energyRemainder:j['energyRemainder'] as int? ?? 0,hpRemainder:j['hpRemainder'] as int? ?? 0,log:List<String>.from(j['log'] as List),buffs:_decodeBuffs(j),statuses:_decodeStatuses(j),activeSkills:specs,skillCooldowns:_decodeSkillCooldowns(j),rngState:_decodeRng(j),rewindHistory:_decodeRewindHistory(j),lifeRewardBonuses:_decodeLifeRewardBonuses(j),awakeningTurns:_decodeAwakeningTurns(j),executionVersion:version,exAttacks:attacks,relicRecovery:version==14?_decodeMixedRelic(j):version==11||version==12||version==13?RelicRecoveryBattleRuntime.fromJson(j['relicRecovery'],j['turn'] as int,expanded:version==12||version==13,victoryReward:version==13):null,equipmentEffects:(version??0)>=4?BattleEquipmentEffects.fromJson(j['equipmentEffects'],extended:version==5,hpCooldown:version==6,statusResistance:version==7,recoveryReward:(version??0)>=8):null,lifeRewardPercent:version!=null?j['lifeRewardPercent'] as int:null,encounterSnapshot:(version??0)>=2?WorldEncounter.fromBattleJson(j['encounterSnapshot'] as Map<String,dynamic>,j['encounterId'] as String):null);
   try{battle._validateRelicAttack();}on StateError{throw const FormatException('Relic attack overflow');}
   return battle;
+ }
+ static RelicRecoveryBattleRuntime _decodeMixedRelic(Map<String,dynamic> j){
+  final raw=j['relicRecovery'];
+  if(raw is! Map<String,dynamic>||raw['version'] is! int||![1,2,3].contains(raw['version']))throw const FormatException('Invalid mixed relic version');
+  return RelicRecoveryBattleRuntime.fromJson(raw,j['turn'] as int,expanded:raw['version']!=1,victoryReward:raw['version']==3);
  }
  static int? _decodeExecutionVersion(Map<String,dynamic> j){
   if(!j.containsKey('executionVersion')){
@@ -303,12 +308,12 @@ class WorldBattle {
    return null;
   }
   final version=j['executionVersion'];
-  if(version is! int||(version!=1&&version!=2&&version!=currentExecutionVersion&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9&&version!=10&&version!=11&&version!=12&&version!=13))throw const FormatException('Unsupported battle execution version');
+  if(version is! int||(version!=1&&version!=2&&version!=currentExecutionVersion&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9&&version!=10&&version!=11&&version!=12&&version!=13&&version!=14))throw const FormatException('Unsupported battle execution version');
   if(version>=2?j['encounterSnapshot'] is! Map<String,dynamic>:j.containsKey('encounterSnapshot'))throw const FormatException('Invalid encounter snapshot version');
   if(version>=3?j['activeRuleSnapshots'] is! List:j.containsKey('activeRuleSnapshots'))throw const FormatException('Invalid active rule snapshot version');
   if(version>=4?!j.containsKey('equipmentEffects'):j.containsKey('equipmentEffects'))throw const FormatException('Invalid equipment snapshot version');
-  if((version==9||version==10)?(j['exAttacks'] is! List||(j['exAttacks'] as List).isEmpty):j.containsKey('exAttacks'))throw const FormatException('Invalid EX attack snapshot version');
-  if((version==11||version==12||version==13)?j['relicRecovery'] is! Map<String,dynamic>:j.containsKey('relicRecovery'))throw const FormatException('Invalid relic recovery snapshot version');
+  if((version==9||version==10||version==14)?(j['exAttacks'] is! List||(j['exAttacks'] as List).isEmpty):j.containsKey('exAttacks'))throw const FormatException('Invalid EX attack snapshot version');
+  if((version==11||version==12||version==13||version==14)?j['relicRecovery'] is! Map<String,dynamic>:j.containsKey('relicRecovery'))throw const FormatException('Invalid relic recovery snapshot version');
   // 版付き戦闘は全非条件付き出力項目が必須。
   for(final key in const ['id','enemyHp','turn','slowTurns','acceleratedClaws','stopCooldown','energyRemainder','hpRemainder','rngVersion','rngState','lifeRewardPercent']){
    if(j[key] is! int)throw FormatException('Invalid versioned battle integer: $key');
@@ -393,7 +398,7 @@ class WorldBattle {
   final specs={for(final spec in _decodeActiveSkills(j))spec.id:spec};
   final result=<String,int>{};
   final version=j['executionVersion'];
-  final reduction=version==6||version==7||version==8||version==9||version==10||version==11||version==12||version==13?BattleEquipmentEffects.fromJson(j['equipmentEffects'],hpCooldown:version==6,statusResistance:version==7,recoveryReward:(version??0)>=8).cooldown:0;
+  final reduction=version==6||version==7||version==8||version==9||version==10||version==11||version==12||version==13||version==14?BattleEquipmentEffects.fromJson(j['equipmentEffects'],hpCooldown:version==6,statusResistance:version==7,recoveryReward:(version??0)>=8).cooldown:0;
   for(final entry in raw.entries){
    final spec=specs[entry.key],value=entry.value;
    if(spec==null||value is! int||value<1||value>BattleEquipmentEffects.effectiveCooldown(spec,reduction))throw const FormatException('Invalid skill cooldown');
@@ -437,17 +442,20 @@ class WorldBattle {
 }
 
 class WorldState {
- WorldState({this.hp=100,this.physical=27,this.magic=38,this.gold=0,this.magicCrystals=0,this.shopSequence=0,this.itemUseSequence=0,this.summonTickets=0,this.supplyTickets=0,this.sequence=0,this.energyAt=0,this.hpAt=0,this.pendingPhysical=0,this.pendingMagic=0,this.pendingLevelUp=false,BigInt? lifespan,Set<String>? cleared,this.battle,this.lastResult='' }):lifespan=lifespan??BigInt.zero,cleared=cleared??{};
+ WorldState({this.hp=100,this.physical=27,this.magic=38,this.gold=0,this.magicCrystals=0,this.shopSequence=0,this.itemUseSequence=0,this.summonTickets=0,this.supplyTickets=0,this.sequence=0,this.energyAt=0,this.hpAt=0,this.pendingPhysical=0,this.pendingMagic=0,this.pendingLevelUp=false,BigInt? lifespan,Set<String>? cleared,this.battle,this.lastResult='',this.lastRelicHealAt,this.approvedEconomyVersion }):lifespan=lifespan??BigInt.zero,cleared=cleared??{};
  int hp,physical,magic,gold,magicCrystals,shopSequence,itemUseSequence,summonTickets,supplyTickets,sequence,energyAt,hpAt,pendingPhysical,pendingMagic;
  bool pendingLevelUp;
+ int? lastRelicHealAt,approvedEconomyVersion;
  BigInt lifespan;
  final Set<String> cleared;
  WorldBattle? battle;
  String lastResult;
- Map<String,dynamic> toJson()=>{'version':1,'hp':hp,'physical':physical,'magic':magic,'gold':gold,'magicCrystals':magicCrystals,'shopSequence':shopSequence,'itemUseSequence':itemUseSequence,'summonTickets':summonTickets,'supplyTickets':supplyTickets,'sequence':sequence,'energyAt':energyAt,'hpAt':hpAt,'pendingPhysical':pendingPhysical,'pendingMagic':pendingMagic,'pendingLevelUp':pendingLevelUp,'lifespanDays':lifespan.toString(),'cleared':cleared.toList()..sort(),'battle':battle?.toJson(),'lastResult':lastResult};
+ Map<String,dynamic> toJson()=>{'version':approvedEconomyVersion==null?1:2,if(approvedEconomyVersion!=null)...{'approvedEconomyVersion':approvedEconomyVersion,'lastRelicHealAt':lastRelicHealAt},'hp':hp,'physical':physical,'magic':magic,'gold':gold,'magicCrystals':magicCrystals,'shopSequence':shopSequence,'itemUseSequence':itemUseSequence,'summonTickets':summonTickets,'supplyTickets':supplyTickets,'sequence':sequence,'energyAt':energyAt,'hpAt':hpAt,'pendingPhysical':pendingPhysical,'pendingMagic':pendingMagic,'pendingLevelUp':pendingLevelUp,'lifespanDays':lifespan.toString(),'cleared':cleared.toList()..sort(),'battle':battle?.toJson(),'lastResult':lastResult};
  factory WorldState.fromJson(Map<String,dynamic> j){
-  if(j['version']!=1)throw const FormatException('Unsupported world save version');
-  final w=WorldState(hp:j['hp'] as int,physical:j['physical'] as int,magic:j['magic'] as int,gold:j['gold'] as int,magicCrystals:j.containsKey('magicCrystals')?j['magicCrystals'] as int:0,shopSequence:j.containsKey('shopSequence')?j['shopSequence'] as int:0,itemUseSequence:j.containsKey('itemUseSequence')?j['itemUseSequence'] as int:0,summonTickets:j['summonTickets'] as int,supplyTickets:j['supplyTickets'] as int,sequence:j['sequence'] as int,energyAt:j['energyAt'] as int,hpAt:j['hpAt'] as int,pendingPhysical:j['pendingPhysical'] as int? ?? 0,pendingMagic:j['pendingMagic'] as int? ?? 0,pendingLevelUp:j['pendingLevelUp'] as bool? ?? false,lifespan:BigInt.parse(j['lifespanDays'] as String),cleared:List<String>.from(j['cleared'] as List).toSet(),battle:j['battle']==null?null:WorldBattle.fromJson(j['battle'] as Map<String,dynamic>),lastResult:j['lastResult'] as String);
+  final version=j['version'],lastHeal=j['lastRelicHealAt'];
+  final economyVersion=j['approvedEconomyVersion'];
+  if(version is! int||(version!=1&&version!=2)||(version==1?j.containsKey('lastRelicHealAt')||j.containsKey('approvedEconomyVersion'):economyVersion is! int||economyVersion!=1||!j.containsKey('lastRelicHealAt')||(lastHeal!=null&&(lastHeal is! int||lastHeal<0))))throw const FormatException('Unsupported world save version or relic heal time');
+  final w=WorldState(approvedEconomyVersion:economyVersion as int?,lastRelicHealAt:lastHeal as int?,hp:j['hp'] as int,physical:j['physical'] as int,magic:j['magic'] as int,gold:j['gold'] as int,magicCrystals:j.containsKey('magicCrystals')?j['magicCrystals'] as int:0,shopSequence:j.containsKey('shopSequence')?j['shopSequence'] as int:0,itemUseSequence:j.containsKey('itemUseSequence')?j['itemUseSequence'] as int:0,summonTickets:j['summonTickets'] as int,supplyTickets:j['supplyTickets'] as int,sequence:j['sequence'] as int,energyAt:j['energyAt'] as int,hpAt:j['hpAt'] as int,pendingPhysical:j['pendingPhysical'] as int? ?? 0,pendingMagic:j['pendingMagic'] as int? ?? 0,pendingLevelUp:j['pendingLevelUp'] as bool? ?? false,lifespan:BigInt.parse(j['lifespanDays'] as String),cleared:List<String>.from(j['cleared'] as List).toSet(),battle:j['battle']==null?null:WorldBattle.fromJson(j['battle'] as Map<String,dynamic>),lastResult:j['lastResult'] as String);
   if([w.hp,w.physical,w.magic,w.gold,w.magicCrystals,w.shopSequence,w.itemUseSequence,w.summonTickets,w.supplyTickets,w.sequence,w.energyAt,w.hpAt,w.pendingPhysical,w.pendingMagic].any((v)=>v<0)||w.lifespan<BigInt.zero)throw const FormatException('Negative world resource');
   if(w.battle!=null){final b=w.battle!;if(b.activeSkills.any((spec)=>spec.missingStage(w.cleared)!=null))throw const FormatException('Locked active skill snapshot');if((b.awakeningTurns>0&&!w.cleared.contains(WorldCatalog.mainId(12)))||(b.lifeRewardBonuses.isNotEmpty&&!w.cleared.contains(WorldCatalog.mainId(3)))||(b._rewindHistory!=null&&b._rewindHistory!.startHp!=w.hp)||b.id!=w.sequence||b.turn<1||b.enemyHp<1||b.enemyHp>b.encounter.hp||b.stats.hp<1||b.stats.physicalMax<1||b.stats.magicMax<1||b.stats.defense<0||b.stats.physical<1||b.stats.magic<1||!b.stats.crit.isFinite||b.stats.crit<0||b.stats.crit>1||w.hp<1||w.hp>b.stats.hp||w.physical>b.stats.physicalMax||w.magic>b.stats.magicMax||b.slowTurns<0||b.slowTurns>2||b.acceleratedClaws<0||b.acceleratedClaws>2||b.stopCooldown<0||b.stopCooldown>5||b.energyRemainder<0||b.energyRemainder>=WorldEngine.energyInterval||b.hpRemainder<0||b.hpRemainder>=WorldEngine.hpInterval)throw const FormatException('Invalid active battle');}
   return w;
@@ -524,8 +532,10 @@ class WorldEngine {
   w.magic=levelUp?s.magicMax:_cappedGain(w.magic,s.magicMax,magic);
   if(levelUp)w.hp=s.hp;
  }
- void start(WorldState w,WorldStats s,String id,int now,{List<ActiveSkillSpec> activeSkills=const [],List<LifeRewardBonus> lifeRewardBonuses=const [],BattleEquipmentEffects? equipmentEffects,List<ExBattleAttack> exAttacks=const [],RelicEffectSnapshot? trialRelicEffects}){
-  if(trialRelicEffects!=null&&exAttacks.isNotEmpty)throw StateError('EX and relic trial mixing unavailable');
+ void start(WorldState w,WorldStats s,String id,int now,{List<ActiveSkillSpec> activeSkills=const [],List<LifeRewardBonus> lifeRewardBonuses=const [],BattleEquipmentEffects? equipmentEffects,List<ExBattleAttack> exAttacks=const [],RelicEffectSnapshot? trialRelicEffects,bool allowMixedRelicEx=false,bool limitRelicStartHeal=false}){
+  if(limitRelicStartHeal&&(w.approvedEconomyVersion!=1||now<0))throw StateError('Approved economy world required');
+  if(w.approvedEconomyVersion!=null&&!limitRelicStartHeal)throw StateError('Approved economy heal policy required');
+  if(trialRelicEffects!=null&&exAttacks.isNotEmpty&&!allowMixedRelicEx)throw StateError('EX and relic trial mixing unavailable');
   final relicRecovery=trialRelicEffects==null?null:RelicRecoveryBattleRuntime(trialRelicEffects,baseAttack:RelicRecoveryBattleRuntime.requiresExpanded(trialRelicEffects)?(physical:s.physical,magic:s.magic):null);
   if(relicRecovery!=null&&relicRecovery.expanded){
    WorldBattle._scaleAttack(s.physical,min(30000,(equipmentEffects?.physical??0)+relicRecovery.lowHpMagnitude));
@@ -551,19 +561,22 @@ class WorldEngine {
   if(w.sequence==0x7fffffffffffffff)throw StateError('Battle sequence overflow');
   final seed=_seedRandom.nextInt(BattleRandom.modulus-1)+1;
   w.sequence++;
-  w.battle=WorldBattle(encounterSnapshot:e,executionVersion:relicRecovery!=null?(relicRecovery.hasVictoryReward?13:relicRecovery.expanded?12:11):exAttacks.any((a)=>a.attribute==ExAttackAttribute.hpRecovery)?10:exAttacks.isNotEmpty?9:equipmentEffects==null?WorldBattle.currentExecutionVersion:equipmentEffects.requiresV8?8:equipmentEffects.requiresV7?7:equipmentEffects.requiresV6?6:equipmentEffects.requiresV5?5:4,equipmentEffects:equipmentEffects??(relicRecovery==null?null:BattleEquipmentEffects()),exAttacks:exAttacks,relicRecovery:relicRecovery,lifeRewardPercent:LifeRewardBonus.totalPercent(lifeRewardBonuses),activeSkills:activeSkills,lifeRewardBonuses:lifeRewardBonuses,rewindHistory:activeSkills.any((s)=>s.effect==ActiveSkillEffect.rewindHp)?(startHp:w.hp,previousHp:null):null,rngState:seed,id:w.sequence,encounterId:id,stats:battleStats,enemyHp:e.hp,energyRemainder:now-w.energyAt,hpRemainder:now-w.hpAt,log:['${e.enemy} が現れた。']);
-  _applyRelicStart(w);
+  w.battle=WorldBattle(encounterSnapshot:e,executionVersion:relicRecovery!=null?(exAttacks.isNotEmpty?14:relicRecovery.hasVictoryReward?13:relicRecovery.expanded?12:11):exAttacks.any((a)=>a.attribute==ExAttackAttribute.hpRecovery)?10:exAttacks.isNotEmpty?9:equipmentEffects==null?WorldBattle.currentExecutionVersion:equipmentEffects.requiresV8?8:equipmentEffects.requiresV7?7:equipmentEffects.requiresV6?6:equipmentEffects.requiresV5?5:4,equipmentEffects:equipmentEffects??(relicRecovery==null?null:BattleEquipmentEffects()),exAttacks:exAttacks,relicRecovery:relicRecovery,lifeRewardPercent:LifeRewardBonus.totalPercent(lifeRewardBonuses),activeSkills:activeSkills,lifeRewardBonuses:lifeRewardBonuses,rewindHistory:activeSkills.any((s)=>s.effect==ActiveSkillEffect.rewindHp)?(startHp:w.hp,previousHp:null):null,rngState:seed,id:w.sequence,encounterId:id,stats:battleStats,enemyHp:e.hp,energyRemainder:now-w.energyAt,hpRemainder:now-w.hpAt,log:['${e.enemy} が現れた。']);
+  _applyRelicStart(w,now,limitHeal:limitRelicStartHeal);
   w.lastResult='';
  }
  /// Trial recovery uses the existing persisted battle RNG, not global Random.
  int _relicRoll(WorldBattle b,int bound)=>(BattleRandom.next(b)*bound).floor();
- void _applyRelicStart(WorldState w){
+ void _applyRelicStart(WorldState w,int now,{required bool limitHeal}){
   final b=w.battle!,runtime=b._relicRecovery;
   if(runtime==null)return;
-  for(final outcome in runtime.start(missingHp:w.hp<b.stats.hp,nextInt:(bound)=>_relicRoll(b,bound))){
+  final last=w.lastRelicHealAt;
+  final eligible=!limitHeal||last==null||(now>=last&&now-last>=hpInterval);
+  for(final outcome in runtime.start(missingHp:eligible&&w.hp<b.stats.hp,nextInt:(bound)=>_relicRoll(b,bound))){
    final base=(BigInt.from(b.stats.hp)*BigInt.from(outcome.magnitude)~/BigInt.from(10000)).toInt();
    final amount=min(b.stats.hp-w.hp,max(1,base));
    w.hp+=amount;
+   if(limitHeal)w.lastRelicHealAt=now;
    b.log.add('生命の残響 — HP +$amount');
   }
   if(b._rewindHistory!=null)b._rewindHistory=(startHp:w.hp,previousHp:null);

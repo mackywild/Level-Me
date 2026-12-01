@@ -100,6 +100,7 @@ class _WorldScreenState extends State<WorldScreen>{
    const SizedBox(height:14),
    panel([const Text('MACKY WILD',style:TextStyle(color:crimson,letterSpacing:2,fontWeight:FontWeight.bold)),
     meter('HP',w.hp,s.hp,crimson),meter('物理エネルギー',w.physical,s.physicalMax,gold),meter('魔法エネルギー',w.magic,s.magicMax,Colors.lightBlueAccent)]),
+   if(c.trialEconomy!=null&&c.relicHealRemainingMs>0)panel([Text('生命の残響：再使用まで約 ${(c.relicHealRemainingMs+59999)~/60000} 分')]),
    if(w.lastResult.isNotEmpty)panel([Text(w.lastResult,style:const TextStyle(color:gold,fontWeight:FontWeight.bold))]),
    if(b!=null&&enemy!=null)...[
     panel([Text('RANK ${enemy.rank}',style:const TextStyle(color:gold,letterSpacing:2)),
@@ -135,6 +136,7 @@ class _WorldScreenState extends State<WorldScreen>{
       }),
     ]),
     if(b.relicEffects.isNotEmpty)RelicBattlePanel(world:w),
+
     if(b.exAttacks.isNotEmpty)ExBattleSkillPanel(controller:c,busy:busy,run:run),
     panel([const Text('ITEM / 回復アイテム',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),
      if(c.inventoryBusy)const LinearProgressIndicator(),

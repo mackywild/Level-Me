@@ -122,3 +122,7 @@ G1・G2・G3は明示試験コード提出（CI/レビュー待ち）、G4は後
 ## 12. 外部復元journal障害境界（PR #129予定、部分対応）
 - 外部復元のjournalが残る間、LocalStoreの通常読込・保存・旧backup復元とFEの読書きを拒否。復元開始時点でControllerをnot readyにし、成功時のみinitializeで再開。復元完了マーカーをjournal削除前に確保。journalファイル以外の同名実体も拒否。
 - FE進捗主ファイル一時パスとフラグbackup一時パスをディレクトリで塞ぐ実書込障害2試験。部分復元中のjournal/主ファイル保護、再起動相当initializeで全3ファイル復元・通常操作再開を確認するコード。実OS電源断・ディレクトリfsync・並行別プロセス・署名/真正性/旧backup巻戻しは未保証。G5/6/7・Q115/135維持、CI未確認。
+
+### RV-279 修正（PR #129 再レビュー）
+- 通常Controller transactionはqueue実行時にready必須、_persistにも防御。初期化/明示復元のみ例外、refreshDayは従来not-ready no-op。公開initializeも同queueに直列化、復元内部は非再入の_initialize。journal削除後のload/save障害を個別注入し、待機中/直接要求、FE含む主/backup、旧メモリ/RNG不変、再初期化と操作再開を回帰するコード追加。
+- RV-280（ストア間排他・別process/OS障害等）は未解消。直接Storeの旧snapshot書込、全復元障害点、全ゲート未保証。CI再確認待ち、本番無効。

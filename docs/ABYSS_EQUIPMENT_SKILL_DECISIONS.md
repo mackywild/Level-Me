@@ -370,3 +370,6 @@ RV-156：段階判定は純粋関数のため同一入力は同一段階を返�
 
 ## DEC-051: 外部復元journalの失敗時境界（部分対応）
 - journal残存時の通常読書き拒否とController準備状態の無効化、完了マーカーをjournal削除前に確保。実パス障害2ケースの回帰。[完遂計画](ABYSS_RELEASE_COMPLETION_PLAN.md)第12節。OS電源断・署名・全真正性は未完。本番無効維持。
+
+### DEC-051 追補: RV-279
+復元後初期化失敗時の通常更新をqueue実行時readyで拒否。公開initialize直列化・明示復元例外・refreshDay no-op維持。journal削除後load/save障害試験を追加。RV-280未解消、公開ゲート維持。

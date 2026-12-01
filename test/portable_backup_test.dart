@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:level_me/models/app_state.dart';
+import 'package:level_me/models/quest.dart';
+import 'package:level_me/models/stat_type.dart';
 import 'package:level_me/controllers/app_controller.dart';
 import 'package:level_me/world/abyss_equipment.dart';
 import 'package:level_me/world/world_catalog.dart';
@@ -23,6 +26,30 @@ class _ChangingRandom implements Random {
  @override int nextInt(int max)=>(offset+calls++*173)%max;
  @override double nextDouble()=>0.5;
  @override bool nextBool()=>false;
+}
+// Pause only the first post-restore initialization I/O, after journal deletion.
+class _FailInitializeStore extends LocalStore {
+ _FailInitializeStore(Directory directory):super(directory:directory);
+ String? failAt;
+ final entered=Completer<void>(),release=Completer<void>();
+ int saveCalls=0,loadCalls=0;
+ Future<void> _fault(String point) async {
+  if(failAt!=point)return;
+  failAt=null;
+  entered.complete();
+  await release.future;
+  throw StateError('Injected initialization $point failure');
+ }
+ @override Future<AppStateData> load() async {
+  loadCalls++;
+  await _fault('load');
+  return super.load();
+ }
+ @override Future<void> save(AppStateData state) async {
+  saveCalls++;
+  await _fault('save');
+  await super.save(state);
+ }
 }
 class _FailCommitStore extends LocalStore {
  _FailCommitStore(Directory directory):super(directory:directory);
@@ -147,6 +174,66 @@ void main() {
    expect(await file('${PortableBackup.playerName}${LocalStore.markerSuffix}').exists(),true);
    await fe.record('q',false);
    expect(await fe.load(),{'q':[true,false]});
+  });
+ }
+ for(final fault in ['load','save']){
+  test('RV-279: post-journal initialize $fault failure blocks queued and direct mutations until retry',() async {
+   final store=_FailInitializeStore(dir),rng=_ChangingRandom(0);
+   final c=AppController(store,portableBackup:backup,legacyRewardRandom:rng);
+   addTearDown(c.dispose);await c.initialize();
+   c.state.world.gold=70;c.state.gachaTickets=2;c.state.attackEnergy=50;
+   await store.save(c.state);
+   await fe.record('q',true);await fe.setFlag('q',true);
+   final raw=await c.exportPortableBackup();
+   c.state.world.gold=90;c.state.gachaTickets=4;
+   await store.save(c.state);
+   await fe.record('q',false);await fe.setFlag('q',false);
+   final old=jsonEncode(c.state.toJson()),quest=c.state.quests.first;
+   final gen=c.restoreGeneration;
+   store.failAt=fault;
+   final failed=expectLater(c.importPortableBackup(raw),throwsStateError);
+   await store.entered.future;
+   expect(await file(PortableBackup.journalName).exists(),false);
+   expect(c.ready,false);
+   final bytes=<String,String>{};
+   for(final name in PortableBackup.names){
+    for(final suffix in ['', '.bak']){
+     final f=file('$name$suffix');
+     bytes['$name$suffix']=await f.readAsString();
+    }
+   }
+   expect((jsonDecode(bytes[PortableBackup.playerName]!)['world'] as Map)['gold'],70);
+   Future<void> rejected(Future<dynamic> action)=>expectLater(action,throwsA(isA<StateError>().having((e)=>e.message,'message','Player not ready')));
+   Future<void> add()=>c.addQuest(title:'blocked quest',rewards:const [QuestReward(stat:StatType.fitness,exp:1)]);
+   final saves=store.saveCalls,loads=store.loadCalls;
+   final queued=[
+    rejected(c.saveSession(quest.id,{'sessionId':'blocked-queued'})),
+    rejected(add()),
+    rejected(c.completeQuest(quest,activeSeconds:60,sessionId:'blocked-queued')),
+    rejected(c.attackBoss()),
+    rejected(c.drawBattleReward()),
+    c.refreshDay(),
+   ];
+   store.release.complete();
+   await failed;await Future.wait(queued);
+   expect(c.ready,false);expect(c.restoreGeneration,greaterThan(gen));
+   expect(jsonEncode(c.state.toJson()),old);
+   await rejected(c.saveSession(quest.id,{'sessionId':'blocked-direct'}));
+   await rejected(add());
+   await rejected(c.completeQuest(quest,activeSeconds:60,sessionId:'blocked-direct'));
+   await rejected(c.attackBoss());await rejected(c.drawBattleReward());
+   await c.refreshDay();
+   expect(store.saveCalls,saves);expect(store.loadCalls,loads);
+   expect(rng.calls,0);expect(jsonEncode(c.state.toJson()),old);
+   for(final entry in bytes.entries){expect(await file(entry.key).readAsString(),entry.value);}
+   expect(await fe.load(),{'q':[true]});expect(await fe.loadFlags(),{'q'});
+   await c.initialize();
+   expect(c.ready,true);expect(c.state.world.gold,70);expect(c.state.gachaTickets,2);
+   await c.saveSession(quest.id,{'sessionId':'after-retry'});
+   await c.drawBattleReward();
+   expect(rng.calls,1);expect(c.state.gachaTickets,1);
+   expect((await player.load()).sessions[quest.id]['sessionId'],'after-retry');
+   expect((await player.load()).gachaTickets,1);
   });
  }
  test('v1 external backup is migrated to v2 without altering legacy file',() async {

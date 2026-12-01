@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../models/app_state.dart';
+import 'restore_journal.dart';
 
 /// Atomic primary save plus one validated previous generation.
 /// Initial publication uses a separate temporary file and a durable marker.
@@ -55,6 +56,7 @@ class LocalStore {
 
  Future<AppStateData> load()=>_enqueue(() async {
   final primary=await _file();
+  await requireNoPendingPortableRestore(primary.parent);
   if(await primary.exists()){
    final state=_decode(await primary.readAsString());
    await _discardInitial(primary);
@@ -109,6 +111,7 @@ class LocalStore {
  Future<void> _write(String snapshot) async {
   _decode(snapshot);
   final primary=await _file();
+  await requireNoPendingPortableRestore(primary.parent);
   final backup=File('${primary.path}.bak');
   if(await primary.exists()){
    final previous=await primary.readAsString();
@@ -139,7 +142,9 @@ class LocalStore {
  }
 
  Future<bool> hasBackup()=>_enqueue(() async {
-  final backup=await _recoverySource(await _file());
+  final primary=await _file();
+  if(await hasPendingPortableRestore(primary.parent))return false;
+  final backup=await _recoverySource(primary);
   if(!await backup.exists())return false;
   try{
    _decode(await backup.readAsString());
@@ -150,6 +155,7 @@ class LocalStore {
  /// Explicit rollback only. Preserve the original bytes for inspection.
  Future<void> restoreBackup()=>_enqueue(() async {
   final primary=await _file();
+  await requireNoPendingPortableRestore(primary.parent);
   final backup=await _recoverySource(primary);
   final raw=await backup.readAsString();
   final state=_decode(raw);

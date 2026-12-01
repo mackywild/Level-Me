@@ -20,6 +20,7 @@ import 'package:level_me/world/abyss_master.dart';
 import 'package:level_me/world/abyss_relic_enhancement_draw.dart';
 import 'package:level_me/world/abyss_relic_skill_master.dart';
 import 'package:level_me/world/abyss_shop.dart';
+import 'package:level_me/world/abyss_skill.dart';
 import 'package:level_me/world/abyss_summon.dart';
 import 'package:level_me/world/abyss_summon_transaction.dart';
 import 'package:level_me/world/world_catalog.dart';
@@ -171,7 +172,9 @@ void main(){
  test('RV-270: 正式経済とEX任意v14を同じControllerで保存・復元・勝利報酬',() async{
   final economy=AbyssApprovedEconomy.trial(approved);
   final dir=await Directory.systemTemp.createTemp('economy-ex-');addTearDown(()=>dir.delete(recursive:true));
-  AppController integrated(LocalStore store)=>AppController(store,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,exEquipmentPolicy:policy(manualMixed:true),trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
+  const attack=ActiveSkillSpec(id:'skill:cap_trial',name:'試験能動攻撃',powerPercent:150,physicalCost:1,cooldown:2);
+  final skills=SkillCatalog(const [SkillDefinition(id:'skill:cap_trial',name:'試験能動攻撃',kind:SkillKind.active,execution:attack)]);
+  AppController integrated(LocalStore store)=>AppController(store,skillCatalog:skills,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,exEquipmentPolicy:policy(manualMixed:true),trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
   final store=_FaultStore(dir),c=integrated(store);addTearDown(c.dispose);await c.initialize();
   c.state.world.gold=100;c.state.world.magicCrystals=30;c.state.inventory.addStack(iron,20);c.state.inventory.addStack(special,1);
   c.state.world.cleared.add('p01_main');await store.save(c.state);
@@ -185,6 +188,8 @@ void main(){
   await c.equipWorldItem(id,expectedGeneration:c.restoreGeneration);
   await c.equipWorldItem(sword.id,expectedGeneration:c.restoreGeneration);
   await c.setExManualSkillSlot(0,instanceId:sword.id,skillId:manual.id,expectedGeneration:c.restoreGeneration);
+  await c.learnWorldSkill(attack.id,expectedGeneration:c.restoreGeneration,expectedRevision:0);
+  await c.equipWorldSkill(attack.id,expectedGeneration:c.restoreGeneration,expectedRevision:1);
   await c.startWorldBattle('p01_hunt');
   final b=c.state.world.battle!;
   expect(b.executionVersion,14);expect(c.state.world.approvedEconomyVersion,1);
@@ -200,9 +205,15 @@ void main(){
   final full=await file.readAsString();
   expect(blocked.worldCommandUnavailable(WorldCommand.claw),'素材報酬が所持上限を超えます');
   expect(blocked.worldExAttackUnavailable(0),'素材報酬が所持上限を超えます');
+  expect(blocked.worldActiveSkillUnavailable(attack.id),'素材報酬が所持上限を超えます');
+  expect(blocked.worldCommandUnavailable(WorldCommand.guard),isNull);
+  final blockedState=jsonEncode(blocked.state.toJson());
   expect(blocked.worldCommandUnavailable(WorldCommand.retreat),isNull);
   await expectLater(blocked.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:blocked.restoreGeneration),throwsStateError);
   await expectLater(blocked.useBattleExSkill(0,b.id,b.turn,expectedGeneration:blocked.restoreGeneration),throwsStateError);
+  await expectLater(blocked.useBattleActiveSkill(attack.id,b.id,b.turn,expectedGeneration:blocked.restoreGeneration),throwsStateError);
+  expect(jsonEncode(blocked.state.toJson()),blockedState);
+  expect(blocked.state.skills.learned[attack.id],0);
   expect(await file.readAsString(),full);
   await blocked.worldCommand(WorldCommand.retreat,b.id,b.turn,expectedGeneration:blocked.restoreGeneration);
   expect(blocked.state.world.battle,isNull);

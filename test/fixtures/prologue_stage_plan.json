@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "approved": false,
+  "source": "LM-01 v1.1 / master plan v1.0; HP proposal; combat values pending",
+  "stages": [
+    {
+      "stage": 4,
+      "title": "人類の限界",
+      "boss": "人類最強の戦士ザックス",
+      "hp": 30,
+      "hunt": "強化戦士",
+      "explore": "修練者",
+      "elite": "超人戦士",
+      "completion": "victory"
+    },
+    {
+      "stage": 5,
+      "title": "鋼鉄の抵抗",
+      "boss": "TITAN-01",
+      "hp": 35,
+      "hunt": "機械兵",
+      "explore": "探索ドローン",
+      "elite": "重装機兵",
+      "completion": "victory"
+    },
+    {
+      "stage": 6,
+      "title": "人類最後の切り札",
+      "boss": "EXODUS",
+      "hp": 40,
+      "hunt": "自律兵器",
+      "explore": "機械守護者",
+      "elite": "試作型 EXODUS",
+      "completion": "victory"
+    },
+    {
+      "stage": 7,
+      "title": "野生の頂点",
+      "boss": "獣王レグルス",
+      "hp": 35,
+      "hunt": "野獣",
+      "explore": "森の猛獣",
+      "elite": "白銀の獅子",
+      "completion": "victory"
+    },
+    {
+      "stage": 8,
+      "title": "蟲の帝国",
+      "boss": "女帝アラクネ",
+      "hp": 45,
+      "hunt": "巨大蟲",
+      "explore": "甲殻蟲",
+      "elite": "女帝の近衛蟲",
+      "completion": "victory"
+    },
+    {
+      "stage": 9,
+      "title": "深海の支配者",
+      "boss": "深海王クラーケン",
+      "hp": 120,
+      "hunt": "深海魚",
+      "explore": "深海の異形",
+      "elite": "深淵の海蛇",
+      "completion": "victory"
+    },
+    {
+      "stage": 10,
+      "title": "氷河の目覚め",
+      "boss": "古代獣グラシウス",
+      "hp": 150,
+      "hunt": "古代獣",
+      "explore": "氷河の守護獣",
+      "elite": "氷牙の巨獣",
+      "completion": "victory"
+    },
+    {
+      "stage": 11,
+      "title": "禁断の生命",
+      "boss": "人造生命体オメガ",
+      "hp": 180,
+      "hunt": "実験生命体",
+      "explore": "変異生物",
+      "elite": "オメガ変異体",
+      "completion": "victory"
+    },
+    {
+      "stage": 12,
+      "title": "死なない怪物",
+      "boss": "不死獣ネクロス",
+      "hp": 200,
+      "hunt": "不死獣",
+      "explore": "蘇生個体",
+      "elite": "不死の巨獣",
+      "completion": "victory"
+    },
+    {
+      "stage": 13,
+      "title": "生と死の狭間",
+      "boss": "亡者騎士ガルディア",
+      "hp": 230,
+      "hunt": "骸骨兵",
+      "explore": "亡霊",
+      "elite": "呪われた騎士",
+      "completion": "victory"
+    },
+    {
+      "stage": 14,
+      "title": "亡者の森",
+      "boss": "腐獣王モルガス",
+      "hp": 260,
+      "hunt": "腐獣",
+      "explore": "腐敗の亡者",
+      "elite": "腐獣の王子",
+      "completion": "victory"
+    },
+    {
+      "stage": 15,
+      "title": "死者の城塞",
+      "boss": "死将バルガンド",
+      "hp": 300,
+      "hunt": "死霊兵",
+      "explore": "城塞の番兵",
+      "elite": "死将の副官",
+      "completion": "victory"
+    },
+    {
+      "stage": 16,
+      "title": "魂を弄ぶ者",
+      "boss": "死霊術師ネクシア",
+      "hp": 320,
+      "hunt": "死霊術師",
+      "explore": "呪われた魂",
+      "elite": "上位死霊術師",
+      "completion": "victory"
+    },
+    {
+      "stage": 17,
+      "title": "守りたい日常",
+      "boss": "虐殺将軍グロム",
+      "hp": 350,
+      "hunt": "アンデッド兵",
+      "explore": "暴走する亡者",
+      "elite": "狂乱の死将",
+      "completion": "victory"
+    },
+    {
+      "stage": 18,
+      "title": "冥府の門番",
+      "boss": "冥竜ヴァルグリム",
+      "hp": 380,
+      "hunt": "不死竜兵",
+      "explore": "冥府の番人",
+      "elite": "冥竜の眷属",
+      "completion": "victory"
+    },
+    {
+      "stage": 19,
+      "title": "不死魔王",
+      "boss": "不死魔王デスヴァルト",
+      "hp": 420,
+      "hunt": "魔王兵",
+      "explore": "不死魔王の眷属",
+      "elite": "下位不死魔王",
+      "completion": "victory"
+    },
+    {
+      "stage": 20,
+      "title": "邪帝の領域",
+      "boss": "近衛総長ゼルガード",
+      "hp": 520,
+      "hunt": "近衛兵",
+      "explore": "地獄の守護者",
+      "elite": "邪帝近衛騎士",
+      "completion": "victory"
+    },
+    {
+      "stage": 21,
+      "title": "地獄の王",
+      "boss": "邪帝トカイ",
+      "hp": null,
+      "hunt": "邪帝の亡者兵",
+      "explore": "冥府の異形",
+      "elite": "邪帝の残影",
+      "completion": "survived"
+    }
+  ]
+}

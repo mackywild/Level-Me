@@ -111,6 +111,44 @@ void main() {
   await backup.resumePendingRestore();
   expect((await player.load()).totalExp,70);
  });
+ for(final target in [PortableBackup.progressName,'${PortableBackup.flagsName}.bak']){
+  test('実ファイル障害 $target: journal継続まで通常読書きと操作を拒否',() async{
+   final c=AppController(player,portableBackup:backup);
+   addTearDown(c.dispose);await c.initialize();
+   c.state.world.gold=70;await player.save(c.state);
+   await fe.record('q',true);await fe.setFlag('q',true);
+   final raw=await c.exportPortableBackup();
+   c.state.world.gold=90;await player.save(c.state);
+   await fe.record('q',false);await fe.setFlag('q',false);
+   final blocked=await Directory(file('$target.tmp').path).create();
+   await expectLater(c.importPortableBackup(raw),throwsA(isA<FileSystemException>()));
+   expect(c.ready,false);
+   final journal=file(PortableBackup.journalName);
+   expect(await journal.readAsString(),raw);
+   final primary=file(PortableBackup.playerName),bytes=await primary.readAsString();
+   expect((jsonDecode(bytes)['world'] as Map)['gold'],70);
+   await expectLater(player.load(),throwsStateError);
+   await expectLater(player.save(c.state),throwsStateError);
+   await expectLater(player.restoreBackup(),throwsStateError);
+   expect(await player.hasBackup(),false);
+   await expectLater(fe.load(),throwsStateError);
+   await expectLater(fe.loadFlags(),throwsStateError);
+   await expectLater(fe.record('q',false),throwsStateError);
+   await expectLater(fe.setFlag('q',false),throwsStateError);
+   await expectLater(c.exportPortableBackup(),throwsStateError);
+   expect(await primary.readAsString(),bytes);
+   expect(await journal.readAsString(),raw);
+   await blocked.delete();
+   await c.initialize();
+   expect(c.ready,true);expect(c.state.world.gold,70);
+   expect(await fe.load(),{'q':[true]});
+   expect(await fe.loadFlags(),{'q'});
+   expect(await journal.exists(),false);
+   expect(await file('${PortableBackup.playerName}${LocalStore.markerSuffix}').exists(),true);
+   await fe.record('q',false);
+   expect(await fe.load(),{'q':[true,false]});
+  });
+ }
  test('v1 external backup is migrated to v2 without altering legacy file',() async {
   final old=AppStateData.initial()..totalExp=120;
   final raw=jsonEncode({'format':'level-me-backup','version':1,'files':{PortableBackup.legacyPlayerName:old.toJson()..remove('world'),PortableBackup.progressName:{'q':[true]},PortableBackup.flagsName:['q']}});

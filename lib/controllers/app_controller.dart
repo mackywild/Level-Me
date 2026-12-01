@@ -783,8 +783,10 @@ class AppController extends ChangeNotifier {
   if(backup==null)throw StateError('Backup unavailable');
   await _transaction(() async {
    _restoreGeneration++;
-   await backup.restore(raw);
+   // Import may fail after replacing only a subset of the files.
    _ready=false;
+   notifyListeners();
+   await backup.restore(raw);
    await initialize();
   });
  }

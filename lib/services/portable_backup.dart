@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/app_state.dart';
 import 'fe_progress_store.dart';
 import 'local_store.dart';
+import 'restore_journal.dart';
 
 /// A portable, versioned snapshot of all current user data.
 /// Restore uses a durable journal so an interrupted multi-file replacement
@@ -17,7 +18,7 @@ class PortableBackup {
  static const progressName='fe_progress_v1.json';
  static const flagsName='fe_review_flags_v1.json';
  static const names=[playerName,progressName,flagsName];
- static const journalName='level_me_restore_pending.json';
+ static const journalName=portableRestoreJournalName;
  static const maxBytes=20*1024*1024;
  Future<Directory> _dir() async=>_directory??await getApplicationSupportDirectory();
  File _file(Directory dir,String name)=>File('${dir.path}/$name');
@@ -66,14 +67,14 @@ class PortableBackup {
  }
  Future<String> export() => FeProgressStore.synchronized(() async {
   final dir=await _dir();
-  if(await _file(dir,journalName).exists())throw StateError('Restore pending');
+  await requireNoPendingPortableRestore(dir);
   return _snapshot(dir);
  });
  Future<void> restore(String raw) => FeProgressStore.synchronized(() async {
   validate(raw,validatePlayer:validatePlayer);
   final dir=await _dir();
   final journal=_file(dir,journalName);
-  if(await journal.exists())throw StateError('Restore already pending');
+  await requireNoPendingPortableRestore(dir);
   // Preserve all original bytes, even if corrupted, before committing import.
   final recovery=await dir.createTemp('level_me_before_import_');
   for(final name in [...names,legacyPlayerName]){
@@ -88,7 +89,7 @@ class PortableBackup {
  Future<void> resumePendingRestore()=>FeProgressStore.synchronized(() async {
   final dir=await _dir();
   final journal=_file(dir,journalName);
-  if(await journal.exists())await _finish(dir,journal);
+  if(await hasPendingPortableRestore(dir))await _finish(dir,journal);
  });
  Future<void> _finish(Directory dir,File journal) async {
   final data=validate(await journal.readAsString(),validatePlayer:validatePlayer);
@@ -102,6 +103,8 @@ class PortableBackup {
   }
   final staged=_file(dir,'$playerName${LocalStore.initialSuffix}');
   if(await staged.exists())await staged.delete();
+  final marker=_file(dir,'$playerName${LocalStore.markerSuffix}');
+  if(!await marker.exists())await _atomic(marker,'v2');
   await journal.delete();
  }
 }

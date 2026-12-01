@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'restore_journal.dart';
 
 class FeProgressStore {
  FeProgressStore({Directory? directory}):_directory=directory;
@@ -14,6 +15,7 @@ class FeProgressStore {
  }
  Future<File> _file(String name) async {
   final dir=_directory??await getApplicationSupportDirectory();
+  await requireNoPendingPortableRestore(dir);
   return File('${dir.path}/$name');
  }
  static Map<String,List<bool>> decodeProgress(String raw) {

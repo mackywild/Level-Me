@@ -11,6 +11,7 @@ import '../services/level_calculator.dart';
 import '../services/local_store.dart';
 import '../services/portable_backup.dart';
 import '../world/world_engine.dart';
+import '../world/world_catalog.dart';
 import '../world/abyss_inventory.dart';
 import '../world/abyss_equipment.dart';
 import '../world/abyss_enhancement.dart';
@@ -37,8 +38,9 @@ import '../world/abyss_summon_transaction.dart';
 class AppController extends ChangeNotifier {
  AppController(this._store,{PortableBackup? portableBackup,EquipmentCatalog? equipmentCatalog,SummonCatalog? summonCatalog,Random? summonRandom,Random? legacyRewardRandom,Future<AbyssMaster> Function()? loadAbyssMaster,EnhancementPolicy? enhancementPolicy,EquipmentSkillMaster? equipmentSkillMaster,ExEquipmentTransactionPolicy? exEquipmentPolicy,RelicSkillMaster? relicSkillMaster,Random? equipmentSkillSeedRandom,DismantlePolicy? dismantlePolicy,ShopCatalog? shopCatalog,this.trialEconomy,ConsumableCatalog? consumableCatalog,BuffCatalog? buffCatalog,PurificationCatalog? purificationCatalog,SkillCatalog? skillCatalog,int Function()? clockMs,this.enhancementScaling=const EnhancementScaling.disabled()}):_relicSkillMaster=relicSkillMaster,_exEquipmentPolicy=exEquipmentPolicy,_equipmentSkillMaster=equipmentSkillMaster??exEquipmentPolicy?.master.randomMaster,_equipmentSkillSeedRandom=equipmentSkillSeedRandom??Random.secure(),_skillCatalog=skillCatalog??SkillCatalog.production,_purificationCatalog=purificationCatalog??PurificationCatalog.production,_buffCatalog=buffCatalog??BuffCatalog.production,_clockMs=clockMs??_systemClockMs,_consumableCatalog=consumableCatalog??ConsumableCatalog.production,_shopCatalog=trialEconomy?.shop??shopCatalog??ShopCatalog.production,_dismantlePolicy=trialEconomy?.dismantle??dismantlePolicy??DismantlePolicy.production,_enhancementPolicy=trialEconomy?.enhancement??enhancementPolicy??EnhancementPolicy.production,_loadAbyssMaster=loadAbyssMaster,_summonRandom=summonRandom,_legacyRewardRandom=legacyRewardRandom,_portableBackup=portableBackup,_equipmentCatalog=equipmentCatalog??EquipmentCatalog.production {
   if(trialEconomy case final economy?){
-   if(_equipmentSkillMaster==null||relicSkillMaster==null||exEquipmentPolicy!=null||enhancementScaling.percentPerLevel!=5)throw ArgumentError('Approved economy requires ordinary/relic skills and approved scaling');
-   if(loadAbyssMaster!=null||shopCatalog!=null||dismantlePolicy!=null||enhancementPolicy!=null||!identical(equipmentCatalog,economy.master.equipment)||!identical(summonCatalog,economy.master.summon))throw ArgumentError('Approved economy requires isolated matching trial catalogs');
+   if(_equipmentSkillMaster==null||relicSkillMaster==null||enhancementScaling.percentPerLevel!=5)throw ArgumentError('Approved economy requires ordinary/relic skills and approved scaling');
+   if(loadAbyssMaster!=null||shopCatalog!=null||dismantlePolicy!=null||enhancementPolicy!=null||equipmentCatalog==null||!identical(summonCatalog,economy.master.summon))throw ArgumentError('Approved economy requires isolated matching trial catalogs');
+   economy.validateTrialCatalogs(equipmentCatalog,_equipmentSkillMaster,relicSkillMaster,ex:exEquipmentPolicy);
   }
   if(relicSkillMaster!=null&&(_equipmentSkillMaster==null||loadAbyssMaster!=null||(exEquipmentPolicy!=null&&!identical(exEquipmentPolicy.trialRelicMaster,relicSkillMaster))))throw ArgumentError('Relic trial requires matching ordinary/EX master without production loader');
   if(exEquipmentPolicy?.trialRelicMaster!=null&&!identical(exEquipmentPolicy!.trialRelicMaster,relicSkillMaster))throw ArgumentError('EX relic trial master mismatch');
@@ -53,7 +55,7 @@ class AppController extends ChangeNotifier {
   if(trialEconomy!=null&&state.world.approvedEconomyVersion==null&&state.world.battle!=null)throw const FormatException('Cannot migrate active battle to approved economy');
   if(state.inventory.equipmentSkillSeed!=null&&_equipmentSkillMaster==null)throw StateError('Equipment skill master unavailable');
   _validateEquipmentSkillInventory(state.inventory);
-  if(trialEconomy case final economy?)economy.validateInventory(state.inventory,_equipmentSkillMaster!);
+  if(trialEconomy case final economy?)economy.validateInventory(state.inventory,_equipmentSkillMaster!,ex:_exEquipmentPolicy);
   final battle=state.world.battle;
   if(battle!=null)battle.validateRelicDefinition(_equippedRelicEffects(state.inventory));
   if(battle!=null){
@@ -350,9 +352,10 @@ class AppController extends ChangeNotifier {
  Future<ShopOffer> purchaseWorldMaterial(String offerId,int expectedSequence,{int? expectedGeneration})=>
   purchaseWorldOffer(offerId,expectedSequence,expectedGeneration:expectedGeneration);
  Future<ShopOffer> purchaseWorldOffer(String offerId,int expectedSequence,{int? expectedGeneration})=>_inventoryTransaction(() async {
-  if(expectedGeneration!=null&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
+  if((expectedGeneration!=null||trialEconomy!=null)&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   if(!_ready)throw StateError('Player not ready');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
+  if(trialEconomy!=null)_validateEquipment(working);
   final result=_shopCatalog.purchase(world:working.world,inventory:working.inventory,offerId:offerId,expectedSequence:expectedSequence,equipmentCatalog:equipmentCatalog);
   await _store.save(working);
   _state=working;
@@ -592,12 +595,18 @@ class AppController extends ChangeNotifier {
  final int Function() _clockMs;
  static int _systemClockMs()=>DateTime.now().millisecondsSinceEpoch;
  int get _nowMs=>_clockMs();
+ String? worldVictoryRewardUnavailable(WorldEncounter encounter){
+  final bonus=_battleEquipmentEffects(_state)?.reward??0;
+  return worldEngine.victoryRewardUnavailable(_state.world,encounter,rewardBonus:bonus)??trialEconomy?.rewardUnavailable(_state.inventory,encounter,bonus);
+ }
  Future<void> startWorldBattle(String id)=>_transaction(() async {
   if(!_ready)throw StateError('Player not ready');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
   _exEquipmentPolicy?.requireBattleReady(working.inventory);
   _skillCatalog.validateProgress(working.world,working.skills);
   final effects=_battleEquipmentEffects(working);
+  final rewardReason=trialEconomy?.rewardUnavailable(working.inventory,WorldCatalog.byId(id),effects?.reward??0);
+  if(rewardReason!=null)throw StateError(rewardReason);
   final attacks=_exEquipmentPolicy?.battleAttacks(working.inventory,effects?.cooldown??0);
   worldEngine.start(working.world,_baseWorldStatsFor(working),id,_nowMs,activeSkills:_skillCatalog.snapshot(working.skills),lifeRewardBonuses:_skillCatalog.rewardSnapshot(working.skills),equipmentEffects:effects,exAttacks:attacks??const [],trialRelicEffects:_equippedRelicEffects(working.inventory),allowMixedRelicEx:_exEquipmentPolicy?.enableMixedManualRelic==true,limitRelicStartHeal:trialEconomy!=null);
   if(_relicSkillMaster!=null)_validateEquipment(working);

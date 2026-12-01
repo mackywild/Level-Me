@@ -194,6 +194,20 @@ void main(){
    (payload['world']['battle'] as Map).remove(field);
    expect(()=>AppStateData.fromJson(payload),throwsFormatException);
   }
+  c.state.inventory.addStack('item:iron',WorldEngine.maxRewardResource);
+  await store.save(c.state);
+  final blocked=integrated(LocalStore(directory:dir));addTearDown(blocked.dispose);await blocked.initialize();
+  final full=await file.readAsString();
+  expect(blocked.worldCommandUnavailable(WorldCommand.claw),'素材報酬が所持上限を超えます');
+  expect(blocked.worldExAttackUnavailable(0),'素材報酬が所持上限を超えます');
+  expect(blocked.worldCommandUnavailable(WorldCommand.retreat),isNull);
+  await expectLater(blocked.worldCommand(WorldCommand.claw,b.id,b.turn,expectedGeneration:blocked.restoreGeneration),throwsStateError);
+  await expectLater(blocked.useBattleExSkill(0,b.id,b.turn,expectedGeneration:blocked.restoreGeneration),throwsStateError);
+  expect(await file.readAsString(),full);
+  await blocked.worldCommand(WorldCommand.retreat,b.id,b.turn,expectedGeneration:blocked.restoreGeneration);
+  expect(blocked.state.world.battle,isNull);
+  // Restore the captured valid pre-cap fixture for the independent victory path.
+  await file.writeAsString(saved,flush:true);
   final reopened=integrated(LocalStore(directory:dir));addTearDown(reopened.dispose);await reopened.initialize();
   expect(reopened.state.world.battle!.toJson(),b.toJson());
   await reopened.useBattleExSkill(0,b.id,b.turn,expectedGeneration:reopened.restoreGeneration);

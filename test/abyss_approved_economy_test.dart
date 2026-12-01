@@ -71,6 +71,17 @@ void main(){
   }
   expect(locked.shopSequence,0);expect(locked.gold,1000);expect(locked.magicCrystals,100);
  });
+ test('RV-273: canonical装備値・素材名・召喚順の差替えを拒否',(){
+  for(final change in <void Function(Map<String,dynamic>)>[
+   (j)=>j['equipment'][0]['physical']=999,
+   (j)=>j['supplies'][0]['name']='異なる素材',
+   (j){final list=j['summon'] as List;final first=list.removeAt(0);list.insert(1,first);},
+  ]){
+   final copy=jsonDecode(jsonEncode(raw)) as Map<String,dynamic>;
+   change(copy);copy['enabled']=true;
+   expect(()=>AbyssApprovedEconomy.trial(AbyssMaster.fromJson(jsonEncode(copy))),throwsFormatException);
+  }
+ });
  test('RV-268: 全52商品の実ファイル取引、世代/再試行/排他支払',()async{
   final dir=await Directory.systemTemp.createTemp('all-shop-');addTearDown(()=>dir.delete(recursive:true));
   final store=_FailStore(dir),c=make(store,()=>start);addTearDown(c.dispose);await c.initialize();

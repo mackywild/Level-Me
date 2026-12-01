@@ -614,11 +614,11 @@ class WorldEngine {
   }
   return null;
  }
- bool _canDamage(WorldCommand command)=>switch(command){
+ bool commandCanDamage(WorldCommand command)=>switch(command){
   WorldCommand.claw||WorldCommand.heavyClaw||WorldCommand.magic||WorldCommand.compositeClaw=>true,
   WorldCommand.guard||WorldCommand.slow||WorldCommand.retreat||WorldCommand.accelerate||WorldCommand.stopTime=>false,
  };
- bool _activeCanDamage(ActiveSkillSpec spec)=>switch(spec.effect){
+ bool activeCanDamage(ActiveSkillSpec spec)=>switch(spec.effect){
   ActiveSkillEffect.physical||ActiveSkillEffect.accelerationAttack||ActiveSkillEffect.stopAttack||ActiveSkillEffect.ultimateAttack=>true,
   ActiveSkillEffect.foresight||ActiveSkillEffect.repairHp||ActiveSkillEffect.timeCleanse||ActiveSkillEffect.rewindHp||ActiveSkillEffect.crimsonAwakening=>false,
  };
@@ -626,7 +626,7 @@ class WorldEngine {
   final b=w.battle;
   if(b==null)return '戦闘中ではありません';
   if(b._relicRecovery!=null&&b.turnLimitReached&&command!=WorldCommand.retreat)return 'ターン上限';
-  if(_canDamage(command)){
+  if(commandCanDamage(command)){
    final reason=victoryRewardUnavailable(w,b.encounter);
    if(reason!=null)return reason;
   }
@@ -846,7 +846,7 @@ class WorldEngine {
   }
   if(w.lifespan<BigInt.from(spec.lifeCost))return '寿命不足';
   if(w.physical<activeSkillCost(w,spec))return '物理エネルギー不足';
-  if(_activeCanDamage(spec))return victoryRewardUnavailable(w,b.encounter);
+  if(activeCanDamage(spec))return victoryRewardUnavailable(w,b.encounter);
   return null;
  }
  void actActiveSkill(WorldState w,String id,int battleId,int expectedTurn,int now){

@@ -257,7 +257,7 @@ void main(){
    final rank=EquipmentRarity.values[i],unit=AbyssApprovedEconomy.crystals[i];
    final w=WorldState(cleared:{'p01_main','p12_main'}),inv=AbyssInventory();
    final offer=economy.shop.offers.firstWhere((o)=>o.isEquipment&&o.requiredRarity==rank);
-   final def=master.equipment.find(offer.equipmentId!)!;
+   final def=master.equipment.find(offer.rewardId)!;
    for(var j=0;j<9;j++){inv.addEquipment(def.id,def.slot,def.rarity);}
    int potential()=>w.magicCrystals+inv.equipment.length*unit;
    expect(potential(),9*unit);

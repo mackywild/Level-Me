@@ -111,6 +111,36 @@ void main(){
   expect(restarted.state.inventory.toJson(),c.state.inventory.toJson());
   expect(restarted.state.world.shopSequence,52);
  });
+ test('RV-268/269: 実書込途中の障害・素材上限で開始拒否・復元後の旧世代拒否',()async{
+  final dir=await Directory.systemTemp.createTemp('approved-write-fault-');addTearDown(()=>dir.delete(recursive:true));
+  final store=LocalStore(directory:dir),c=make(store,()=>start);addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=100;c.state.world.cleared.add('p01_main');
+  c.state.inventory.addStack('item:iron',WorldEngine.maxRewardResource);
+  await store.save(c.state);
+  final primary=File('${dir.path}/${LocalStore.fileName}'),before=await primary.readAsString();
+  expect(c.worldVictoryRewardUnavailable(WorldCatalog.byId('p01_hunt')),'素材報酬が所持上限を超えます');
+  await expectLater(c.startWorldBattle('p01_hunt'),throwsStateError);
+  expect(await primary.readAsString(),before);
+  final sequence=c.state.world.shopSequence,generation=c.restoreGeneration;
+  await expectLater(c.purchaseWorldOffer('shop:material_n',sequence,expectedGeneration:generation),throwsStateError);
+  expect(await primary.readAsString(),before);
+  // A directory at the primary staging path fails the actual file write
+  // after the previous primary has been copied to the backup.
+  final obstacle=Directory('${primary.path}.tmp');await obstacle.create();
+  await expectLater(c.purchaseWorldOffer('shop:material_r',sequence,expectedGeneration:generation),throwsA(isA<FileSystemException>()));
+  expect(await primary.readAsString(),before);
+  expect(await File('${primary.path}.bak').readAsString(),before);
+  expect(c.state.world.shopSequence,sequence);
+  await obstacle.delete();
+  await c.purchaseWorldOffer('shop:material_r',sequence,expectedGeneration:generation);
+  expect(c.state.inventory.stacks['item:alloy'],1);
+  await c.restoreBackup();
+  expect(c.state.world.shopSequence,sequence);
+  expect(c.state.inventory.stacks['item:alloy'],isNull);
+  await expectLater(c.purchaseWorldOffer('shop:material_r',sequence,expectedGeneration:generation),throwsStateError);
+  await c.purchaseWorldOffer('shop:material_r',sequence,expectedGeneration:c.restoreGeneration);
+  expect(c.state.inventory.stacks['item:alloy'],1);
+ });
  test('RV-269: 無消費紅爪で100連勝可能な高物攻境界・連続資源保持',(){
   final engine=WorldEngine(seedRandom:Random(112));
   const stats=WorldStats(hp:100,physical:120,magic:45,defense:10,physicalMax:27,magicMax:38,crit:0);

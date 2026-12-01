@@ -12,6 +12,7 @@ import 'abyss_master.dart';
 import 'abyss_shop.dart';
 import 'abyss_summon.dart';
 import 'world_engine.dart';
+import 'world_catalog.dart';
 
 /// Q124–129, Q130: approved prologue economy, explicit trial only.
 /// No production loader or release flag is changed.

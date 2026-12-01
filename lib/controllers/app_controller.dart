@@ -11,6 +11,7 @@ import '../services/level_calculator.dart';
 import '../services/local_store.dart';
 import '../services/portable_backup.dart';
 import '../world/world_engine.dart';
+import '../world/world_catalog.dart';
 import '../world/abyss_inventory.dart';
 import '../world/abyss_equipment.dart';
 import '../world/abyss_enhancement.dart';

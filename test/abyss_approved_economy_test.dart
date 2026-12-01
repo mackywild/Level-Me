@@ -252,6 +252,66 @@ void main(){
   // Wide fixed-seed statistical regression, not a guaranteed player outcome.
   expect(success,inInclusiveRange(60,140));
  });
+ test('RV-271: 9個体の分解と8:1交換で反復装備供給は枯渇する',(){
+  for(var i=0;i<4;i++){
+   final rank=EquipmentRarity.values[i],unit=AbyssApprovedEconomy.crystals[i];
+   final w=WorldState(cleared:{'p01_main','p12_main'}),inv=AbyssInventory();
+   final offer=economy.shop.offers.firstWhere((o)=>o.isEquipment&&o.requiredRarity==rank);
+   final def=master.equipment.find(offer.equipmentId!)!;
+   for(var j=0;j<9;j++){inv.addEquipment(def.id,def.slot,def.rarity);}
+   int potential()=>w.magicCrystals+inv.equipment.length*unit;
+   expect(potential(),9*unit);
+   for(final item in inv.equipment.values.toList()){
+    economy.dismantle.dismantle(world:w,inventory:inv,catalog:master.equipment,id:item.id,expectedLevel:0);
+   }
+   expect(inv.equipment,isEmpty);expect(w.magicCrystals,9*unit);
+   economy.shop.purchase(world:w,inventory:inv,offerId:offer.id,expectedSequence:0,equipmentCatalog:master.equipment);
+   expect(potential(),2*unit);
+   final item=inv.equipment.values.single;
+   economy.dismantle.dismantle(world:w,inventory:inv,catalog:master.equipment,id:item.id,expectedLevel:0);
+   expect(w.magicCrystals,2*unit);expect(inv.equipment,isEmpty);
+   expect(()=>economy.shop.purchase(world:w,inventory:inv,offerId:offer.id,expectedSequence:1,equipmentCatalog:master.equipment),throwsStateError);
+   expect(w.magicCrystals,2*unit);expect(w.shopSequence,1);expect(inv.equipment,isEmpty);
+  }
+ });
+ test('RV-271: 初期能力・自然回復のみ40分間隔の仮想24時間周回',(){
+  final engine=WorldEngine(seedRandom:Random(112));
+  final stats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);
+  final snapshot=RelicEffectSnapshot.resolve(relic,[RelicSkillContribution(skillId:'equipment_relic_skill:victory_life_reward',level:10)]);
+  final w=WorldState(cleared:{'p01_main','p01_hunt'},hp:stats.hp,physical:0,magic:0,hpAt:start,energyAt:start,approvedEconomyVersion:1);
+  final inv=AbyssInventory();
+  const cadence=4*WorldEngine.energyInterval;
+  const wins=24*60*60*1000~/cadence;
+  expect(wins,36);
+  for(var i=1;i<=wins;i++){
+   final now=start+i*cadence;
+   engine.start(w,stats,'p01_hunt',now,trialRelicEffects:snapshot,limitRelicStartHeal:true);
+   final b=w.battle!;
+   expect(w.physical,4);
+   engine.act(w,WorldCommand.claw,b.id,b.turn,now);
+   expect(w.battle,isNull);expect(w.physical,0);
+   economy.rewardVictory(inv,b);
+  }
+  expect(w.hp,stats.hp);expect(w.gold,540);expect(inv.stacks,{'item:iron':36});
+  expect(w.summonTickets,0);expect(w.supplyTickets,0);expect(w.magicCrystals,0);
+  expect(w.lifespan%BigInt.from(3),BigInt.zero);
+  expect(w.lifespan,inInclusiveRange(BigInt.zero,BigInt.from(108)));
+ });
+ test('RV-271: 現行30分制限は戦闘中経過も含む（自然回復とは別）',(){
+  final engine=WorldEngine(seedRandom:Random(112));
+  final stats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);
+  final snapshot=RelicEffectSnapshot.resolve(relic,[RelicSkillContribution(skillId:'equipment_relic_skill:battle_start_heal',level:10)]);
+  final w=WorldState(hp:20,hpAt:start,energyAt:start,approvedEconomyVersion:1);
+  engine.start(w,stats,'p01_main',start,trialRelicEffects:snapshot,limitRelicStartHeal:true);
+  final after=w.hp;
+  expect(after,30);expect(w.lastRelicHealAt,start);
+  final b=w.battle!,now=start+WorldEngine.hpInterval;
+  expect(engine.refresh(w,stats,now),false);
+  engine.act(w,WorldCommand.retreat,b.id,b.turn,now);
+  expect(w.hp,after);
+  engine.start(w,stats,'p01_main',now,trialRelicEffects:snapshot,limitRelicStartHeal:true);
+  expect(w.hp,40);expect(w.lastRelicHealAt,now);
+ });
  test('Q128: Controller勝利素材の保存前障害・再起動・重複要求拒否',()async{
   final dir=await Directory.systemTemp.createTemp('approved-reward-');addTearDown(()=>dir.delete(recursive:true));
   final store=_FailStore(dir),c=make(store,()=>start);addTearDown(c.dispose);await c.initialize();

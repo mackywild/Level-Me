@@ -144,13 +144,14 @@ class AppController extends ChangeNotifier {
 
  bool _summonBusy=false;
  bool get summonBusy=>_summonBusy;
- Future<SummonReceipt> summonWorldItems(SummonPool pool,int count,int expectedSequence) async {
+ Future<SummonReceipt> summonWorldItems(SummonPool pool,int count,int expectedSequence,{int? expectedGeneration}) async {
   if(_summonBusy)throw StateError('Summon in progress');
   _summonBusy=true;
   notifyListeners();
   try {
    return await _transaction(() async {
     if(!_ready)throw StateError('Player not ready');
+    if((expectedGeneration!=null||trialEconomy!=null)&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
     final prepared=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
     final alreadyPrepared=prepared.summon.pending!=null;
     _summonEngine.prepare(world:prepared.world,state:prepared.summon,pool:pool,count:count,expectedSequence:expectedSequence);
@@ -398,7 +399,9 @@ class AppController extends ChangeNotifier {
    notifyListeners();
   }
  }
- Future<void> setWorldEquipmentFavorite(String id,bool favorite)=>_inventoryTransaction(() async {
+ Future<void> setWorldEquipmentFavorite(String id,bool favorite,{int? expectedGeneration,bool? expectedFavorite})=>_inventoryTransaction(() async {
+  if((expectedGeneration!=null||trialEconomy!=null)&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
+  if(expectedFavorite!=null&&_state.inventory.equipment[id]?.favorite!=expectedFavorite)throw StateError('Stale equipment protection');
   if(!_ready||_state.world.battle!=null)throw StateError('Equipment protection unavailable');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
   working.inventory.setFavorite(id,favorite);

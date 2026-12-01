@@ -126,3 +126,8 @@ G1・G2・G3は明示試験コード提出（CI/レビュー待ち）、G4は後
 ### RV-279 修正（PR #129 再レビュー）
 - 通常Controller transactionはqueue実行時にready必須、_persistにも防御。初期化/明示復元のみ例外、refreshDayは従来not-ready no-op。公開initializeも同queueに直列化、復元内部は非再入の_initialize。journal削除後のload/save障害を個別注入し、待機中/直接要求、FE含む主/backup、旧メモリ/RNG不変、再初期化と操作再開を回帰するコード追加。
 - RV-280（ストア間排他・別process/OS障害等）は未解消。直接Storeの旧snapshot書込、全復元障害点、全ゲート未保証。CI再確認待ち、本番無効。
+
+### RV-281 修正（PR #129 再レビュー）
+- 端末内restoreBackupもStore呼出前にready=false/notify。Storeがthrowした場合は事前検証拒否を含め全てnot readyを維持する保守的契約とし、明示initialize/復元成功でのみ再開する。元の例外型は維持。外部importの事前検証契約は変更しない。
+- super.restoreBackup成功後に例外を注入する実ファイル回帰を追加。journalなし、旧メモリ、復元済みprimary/backup、待機・直接の更新要求拒否、I/O/RNG不変、再読込と操作再開を検証する。既存不正backup試験は拒否・原本不変・not ready・再読込を確認し、EX戦闘試験にも明示再読込を追加。
+- RV-280、全公開前ゲートは未解消。本番無効、CI再確認待ち。

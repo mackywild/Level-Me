@@ -803,6 +803,10 @@ class AppController extends ChangeNotifier {
   await _ensureAbyssMaster();
   await _transaction(() async {
    _restoreGeneration++;
+   // Even a thrown restore may already have replaced the primary save.
+   // Do not reopen mutations until initialization reloads and validates disk.
+   _ready=false;
+   notifyListeners();
    await _store.restoreBackup();
    await _initialize();
   },allowNotReady:true);

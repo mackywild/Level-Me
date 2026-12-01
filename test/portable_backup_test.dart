@@ -27,7 +27,7 @@ class _ChangingRandom implements Random {
  @override double nextDouble()=>0.5;
  @override bool nextBool()=>false;
 }
-// Pause only the first post-restore initialization I/O, after journal deletion.
+// Pause a post-commit restore or initialization I/O, then inject failure.
 class _FailInitializeStore extends LocalStore {
  _FailInitializeStore(Directory directory):super(directory:directory);
  String? failAt;
@@ -49,6 +49,10 @@ class _FailInitializeStore extends LocalStore {
   saveCalls++;
   await _fault('save');
   await super.save(state);
+ }
+ @override Future<void> restoreBackup() async {
+  await super.restoreBackup();
+  await _fault('restore');
  }
 }
 class _FailCommitStore extends LocalStore {
@@ -236,6 +240,56 @@ void main() {
    expect((await player.load()).gachaTickets,1);
   });
  }
+ test('RV-281: local restore committed then threw; queued/direct mutations blocked until reload',() async {
+  final store=_FailInitializeStore(dir),rng=_ChangingRandom(0);
+  final c=AppController(store,portableBackup:backup,legacyRewardRandom:rng);
+  addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=70;c.state.gachaTickets=2;c.state.attackEnergy=50;
+  await store.save(c.state);
+  c.state.world.gold=90;c.state.gachaTickets=4;
+  await store.save(c.state);
+  await fe.record('q',true);await fe.setFlag('q',true);
+  final primary=file(PortableBackup.playerName),bak=file('${PortableBackup.playerName}.bak');
+  final expected=await bak.readAsString(),old=jsonEncode(c.state.toJson()),quest=c.state.quests.first;
+  final generation=c.restoreGeneration;
+  final readiness=<bool>[];
+  c.addListener(()=>readiness.add(c.ready));
+  store.failAt='restore';
+  final failed=expectLater(c.restoreBackup(),throwsStateError);
+  await store.entered.future;
+  expect(c.ready,false);expect(readiness,isNotEmpty);expect(readiness.last,false);
+  expect(await file(PortableBackup.journalName).exists(),false);
+  expect(await primary.readAsString(),expected);expect(await bak.readAsString(),expected);
+  expect((jsonDecode(expected)['world'] as Map)['gold'],70);
+  final saves=store.saveCalls,loads=store.loadCalls;
+  Future<void> rejected(Future<dynamic> action)=>expectLater(action,throwsA(isA<StateError>().having((e)=>e.message,'message','Player not ready')));
+  Future<void> add()=>c.addQuest(title:'blocked quest',rewards:const [QuestReward(stat:StatType.fitness,exp:1)]);
+  Future<void> checkBlocked(String label) async {
+   await Future.wait([
+    rejected(c.saveSession(quest.id,{'sessionId':label})),
+    rejected(add()),
+    rejected(c.completeQuest(quest,activeSeconds:60,sessionId:label)),
+    rejected(c.attackBoss()),rejected(c.drawBattleReward()),
+    c.refreshDay(),
+   ]);
+  }
+  final queued=checkBlocked('queued');
+  store.release.complete();
+  await failed;await queued;
+  expect(c.ready,false);expect(c.restoreGeneration,greaterThan(generation));
+  await checkBlocked('direct');
+  expect(store.saveCalls,saves);expect(store.loadCalls,loads);
+  expect(rng.calls,0);expect(jsonEncode(c.state.toJson()),old);
+  expect(await primary.readAsString(),expected);expect(await bak.readAsString(),expected);
+  expect(await fe.load(),{'q':[true]});expect(await fe.loadFlags(),{'q'});
+  await c.initialize();
+  expect(c.ready,true);expect(c.state.world.gold,70);expect(c.state.gachaTickets,2);
+  await c.saveSession(quest.id,{'sessionId':'after-retry'});
+  await c.drawBattleReward();
+  expect(rng.calls,1);expect(c.state.gachaTickets,1);
+  expect((await player.load()).sessions[quest.id]['sessionId'],'after-retry');
+  expect((await player.load()).gachaTickets,1);
+ });
  test('v1 external backup is migrated to v2 without altering legacy file',() async {
   final old=AppStateData.initial()..totalExp=120;
   final raw=jsonEncode({'format':'level-me-backup','version':1,'files':{PortableBackup.legacyPlayerName:old.toJson()..remove('world'),PortableBackup.progressName:{'q':[true]},PortableBackup.flagsName:['q']}});
@@ -403,6 +457,12 @@ void main() {
   await file('${PortableBackup.playerName}.bak').writeAsString(badPlayer);
   expect(await controller.hasBackup(),false);
   await expectLater(controller.restoreBackup(),throwsStateError);
+  // All local restore failures require a verified reload, including preflight rejection.
+  expect(controller.ready,false);
+  expect(await file(PortableBackup.playerName).readAsString(),original);
+  expect(await file('${PortableBackup.playerName}.bak').readAsString(),badPlayer);
+  await expectLater(controller.saveSession('starter-study',{'sessionId':'blocked'}),throwsStateError);
+  await controller.initialize();
   expect(controller.ready,true);
   expect(await file(PortableBackup.playerName).readAsString(),original);
   expect(await file('${PortableBackup.playerName}.bak').readAsString(),badPlayer);

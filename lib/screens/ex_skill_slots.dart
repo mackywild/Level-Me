@@ -74,7 +74,7 @@ class ExBattleSkillPanel extends StatelessWidget {
    const Text('EX / 装備専用スキル',style:TextStyle(fontWeight:FontWeight.bold)),
    for(final a in b.exAttacks)
     Builder(builder:(context){
-     final reason=controller.exManualExecutionAvailable?controller.worldEngine.exAttackUnavailable(w,a.slot):'任意発動未接続';
+     final reason=controller.exManualExecutionAvailable?controller.worldExAttackUnavailable(a.slot):'任意発動未接続';
      final cost=controller.worldEngine.exAttackCosts(w,a);
      final name=controller.exEquipmentMaster?.fixedSkills[a.skillId]?.name??a.skillId;
      final effect=switch(a.attribute){

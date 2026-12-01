@@ -18,6 +18,7 @@ import '../world/abyss_enhancement.dart';
 import '../world/abyss_equipment_skill_master.dart';
 import '../world/abyss_ex_equipment_transaction.dart';
 import '../world/abyss_ex_equipment_master.dart';
+import '../world/abyss_ex_battle_attack.dart';
 import '../world/abyss_equipment_effects.dart';
 import '../world/abyss_equipment_skill_policy.dart';
 import '../world/abyss_equipment_enhancement_draw.dart';
@@ -405,7 +406,7 @@ class AppController extends ChangeNotifier {
   _state=working;
  });
  Future<DismantleRecipe> dismantleWorldItem(String id,int expectedLevel,{int? expectedGeneration,EquipmentInstance? expectedItem})=>_inventoryTransaction(() async {
-  if(expectedGeneration!=null&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
+  if((expectedGeneration!=null||trialEconomy!=null)&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final current=_state.inventory.equipment[id];
   // EX destructive requests require the generation even if the ID/level were reused.
   if((current?.rarity==EquipmentRarity.ex||(_relicSkillMaster!=null&&current?.slot==EquipmentSlot.relic))&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
@@ -508,7 +509,7 @@ class AppController extends ChangeNotifier {
  },keepPublishedState:true);
  Future<EquipmentInstance> enhanceWorldItem(String id,int expectedLevel,{int? expectedGeneration})=>_transaction(() async {
   if(!_ready)throw StateError('Player not ready');
-  if((expectedGeneration!=null||(_relicSkillMaster!=null&&_state.inventory.equipment[id]?.slot==EquipmentSlot.relic))&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
+  if((expectedGeneration!=null||trialEconomy!=null||(_relicSkillMaster!=null&&_state.inventory.equipment[id]?.slot==EquipmentSlot.relic))&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final ex=_exEquipmentPolicy;
   if(_state.inventory.equipment[id]?.rarity==EquipmentRarity.ex&&ex!=null){
    if(expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
@@ -595,6 +596,19 @@ class AppController extends ChangeNotifier {
  final int Function() _clockMs;
  static int _systemClockMs()=>DateTime.now().millisecondsSinceEpoch;
  int get _nowMs=>_clockMs();
+ String? _materialAttackUnavailable(AppStateData state,bool attacks){
+  final b=state.world.battle;
+  return !attacks||b==null?null:trialEconomy?.rewardUnavailable(state.inventory,b.encounter,b.equipmentEffects?.reward??0);
+ }
+ bool _activeDamages(WorldState world,String id)=>world.battle?.activeSkills.any((s)=>s.id==id&&worldEngine.activeCanDamage(s))??false;
+ bool _exDamages(WorldState world,int slot)=>world.battle?.exAttacks.any((a)=>a.slot==slot&&a.attribute!=ExAttackAttribute.hpRecovery)??false;
+ String? worldCommandUnavailable(WorldCommand command)=>worldEngine.unavailable(_state.world,command)??_materialAttackUnavailable(_state,worldEngine.commandCanDamage(command));
+ String? worldActiveSkillUnavailable(String id)=>worldEngine.activeSkillUnavailable(_state.world,id)??_materialAttackUnavailable(_state,_activeDamages(_state.world,id));
+ String? worldExAttackUnavailable(int slot)=>worldEngine.exAttackUnavailable(_state.world,slot)??_materialAttackUnavailable(_state,_exDamages(_state.world,slot));
+ void _requireMaterialAttack(AppStateData state,bool attacks){
+  final reason=_materialAttackUnavailable(state,attacks);
+  if(reason!=null)throw StateError(reason);
+ }
  String? worldVictoryRewardUnavailable(WorldEncounter encounter){
   final bonus=_battleEquipmentEffects(_state)?.reward??0;
   return worldEngine.victoryRewardUnavailable(_state.world,encounter,rewardBonus:bonus)??trialEconomy?.rewardUnavailable(_state.inventory,encounter,bonus);
@@ -620,6 +634,7 @@ class AppController extends ChangeNotifier {
   _validateEquipment(working);
   final previousBattle=working.world.battle;
   final now=_nowMs;
+  _requireMaterialAttack(working,_exDamages(working.world,slot));
   worldEngine.actExAttack(working.world,slot,battleId,turn,now);
   _applyTrialMaterialReward(working,previousBattle);
   worldEngine.refresh(working.world,worldStats,now,naturalRecovery:_naturalRecoveryFor(working));
@@ -634,6 +649,7 @@ class AppController extends ChangeNotifier {
   _skillCatalog.validateBattle(working.world,working.skills);
   final previousBattle=working.world.battle;
   final now=_nowMs;
+  _requireMaterialAttack(working,_activeDamages(working.world,id));
   _skillCatalog.executeActive(worldEngine,working.world,working.skills,id,battleId,turn,now);
   _applyTrialMaterialReward(working,previousBattle);
   worldEngine.refresh(working.world,worldStats,now,naturalRecovery:_naturalRecoveryFor(working));
@@ -642,11 +658,12 @@ class AppController extends ChangeNotifier {
  });
  Future<void> worldCommand(WorldCommand command,int battleId,int turn,{int? expectedGeneration})=>_transaction(() async {
   if(!_ready)throw StateError('Player not ready');
-  if((expectedGeneration!=null||(_state.world.battle?.executionVersion??0)>=11)&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
+  if((expectedGeneration!=null||trialEconomy!=null||(_state.world.battle?.executionVersion??0)>=11)&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
   final working=AppStateData.fromJson(jsonDecode(jsonEncode(_state.toJson())) as Map<String,dynamic>);
   final previousBattle=working.world.battle;
   final now=_nowMs;
   if(_relicSkillMaster!=null)_validateEquipment(working);
+  _requireMaterialAttack(working,worldEngine.commandCanDamage(command));
   worldEngine.act(working.world,command,battleId,turn,now);
   _applyTrialMaterialReward(working,previousBattle);
   worldEngine.refresh(working.world,worldStats,now,naturalRecovery:_naturalRecoveryFor(working));
@@ -680,7 +697,7 @@ class AppController extends ChangeNotifier {
   equipmentCatalog.require(item);
   final replacedId=working.inventory.equipped[item.slot];
   if(_relicSkillMaster!=null&&item.slot==EquipmentSlot.relic&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
-  if((expectedGeneration!=null&&expectedGeneration!=_restoreGeneration)||(working.inventory.equipment[replacedId]?.rarity==EquipmentRarity.ex&&expectedGeneration!=_restoreGeneration))throw StateError('Stale save generation');
+  if(((expectedGeneration!=null||trialEconomy!=null)&&expectedGeneration!=_restoreGeneration)||(working.inventory.equipment[replacedId]?.rarity==EquipmentRarity.ex&&expectedGeneration!=_restoreGeneration))throw StateError('Stale save generation');
   final ex=_exEquipmentPolicy;
   if(item.rarity==EquipmentRarity.ex){
    if(expectedGeneration!=_restoreGeneration||ex==null)throw StateError('EX equipment unavailable');
@@ -701,7 +718,7 @@ class AppController extends ChangeNotifier {
   final previousRecovery=_naturalRecoveryFor(working);
   final equippedId=working.inventory.equipped[slot];
   if(_relicSkillMaster!=null&&slot==EquipmentSlot.relic&&expectedGeneration!=_restoreGeneration)throw StateError('Stale save generation');
-  if((expectedGeneration!=null&&expectedGeneration!=_restoreGeneration)||(working.inventory.equipment[equippedId]?.rarity==EquipmentRarity.ex&&expectedGeneration!=_restoreGeneration))throw StateError('Stale save generation');
+  if(((expectedGeneration!=null||trialEconomy!=null)&&expectedGeneration!=_restoreGeneration)||(working.inventory.equipment[equippedId]?.rarity==EquipmentRarity.ex&&expectedGeneration!=_restoreGeneration))throw StateError('Stale save generation');
   working.inventory.unequip(slot);
   _settleEquipmentRecoveryChange(working,previousStats,previousRecovery);
   await _store.save(working);

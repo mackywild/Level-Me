@@ -116,9 +116,9 @@ class _WorldScreenState extends State<WorldScreen>{
      const SizedBox(height:8),
      for(final command in WorldCommand.values)
       Padding(padding:const EdgeInsets.only(bottom:6),child:OutlinedButton(
-       onPressed:busy||c.inventoryBusy||c.worldEngine.unavailable(w,command)!=null?null:()=>run(()=>c.worldCommand(command,commandBattleId!,commandTurn!,expectedGeneration:generation)),
+       onPressed:busy||c.inventoryBusy||c.worldCommandUnavailable(command)!=null?null:()=>run(()=>c.worldCommand(command,commandBattleId!,commandTurn!,expectedGeneration:generation)),
        child:Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
-        Expanded(child:Text(label(command))),Flexible(child:Text(c.worldEngine.unavailable(w,command)??cost(command,w),textAlign:TextAlign.end,style:const TextStyle(fontSize:11))),
+        Expanded(child:Text(label(command))),Flexible(child:Text(c.worldCommandUnavailable(command)??cost(command,w),textAlign:TextAlign.end,style:const TextStyle(fontSize:11))),
        ])),
       )),
     ]),
@@ -126,7 +126,7 @@ class _WorldScreenState extends State<WorldScreen>{
      const Text('SKILL / 能動スキル',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),
      for(final spec in b.activeSkills)
       Builder(builder:(context){
-       final reason=c.worldEngine.activeSkillUnavailable(w,spec.id);
+       final reason=c.worldActiveSkillUnavailable(spec.id);
        final battleId=b.id,turn=b.turn,generation=c.restoreGeneration;
        return OutlinedButton(
         key:ValueKey('active-skill-${spec.id}'),

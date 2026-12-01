@@ -295,7 +295,7 @@ void main(){
   expect(w.hp,stats.hp);expect(w.gold,540);expect(inv.stacks,{'item:iron':36});
   expect(w.summonTickets,0);expect(w.supplyTickets,0);expect(w.magicCrystals,0);
   expect(w.lifespan%BigInt.from(3),BigInt.zero);
-  expect(w.lifespan,inInclusiveRange(BigInt.zero,BigInt.from(108)));
+  expect(w.lifespan>=BigInt.zero&&w.lifespan<=BigInt.from(108),isTrue);
  });
  test('RV-271: 現行30分制限は戦闘中経過も含む（自然回復とは別）',(){
   final engine=WorldEngine(seedRandom:Random(112));

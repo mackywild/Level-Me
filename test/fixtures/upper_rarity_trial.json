@@ -1,0 +1,357 @@
+{
+  "approved": false,
+  "source": "SSR comparison baseline; not an approved master",
+  "tiers": [
+    {
+      "rarity": "ur",
+      "chapter": "第2章",
+      "scale": 150,
+      "items": [
+        {
+          "id": "equipment:trial_ur_ancient_helm",
+          "name": "試験UR・太古の兜",
+          "slot": "head",
+          "rarity": "ur",
+          "physical": 0,
+          "magic": 3,
+          "defense": 10,
+          "baseline": "equipment:ancient_helm"
+        },
+        {
+          "id": "equipment:trial_ur_ancient_pendant",
+          "name": "試験UR・太古の首飾り",
+          "slot": "necklace",
+          "rarity": "ur",
+          "physical": 3,
+          "magic": 12,
+          "defense": 0,
+          "baseline": "equipment:ancient_pendant"
+        },
+        {
+          "id": "equipment:trial_ur_underworld_vest",
+          "name": "試験UR・冥府鉄の胴衣",
+          "slot": "body",
+          "rarity": "ur",
+          "physical": 0,
+          "magic": 0,
+          "defense": 15,
+          "baseline": "equipment:underworld_vest"
+        },
+        {
+          "id": "equipment:trial_ur_beast_king_bracer",
+          "name": "試験UR・獣王の腕甲",
+          "slot": "arms",
+          "rarity": "ur",
+          "physical": 12,
+          "magic": 0,
+          "defense": 4,
+          "baseline": "equipment:beast_king_bracer"
+        },
+        {
+          "id": "equipment:trial_ur_spirit_charm",
+          "name": "試験UR・霊晶の護符",
+          "slot": "relic",
+          "rarity": "ur",
+          "physical": 4,
+          "magic": 7,
+          "defense": 4,
+          "baseline": "equipment:spirit_charm"
+        },
+        {
+          "id": "equipment:trial_ur_underworld_sword",
+          "name": "試験UR・冥府鉄の剣",
+          "slot": "hands",
+          "rarity": "ur",
+          "physical": 18,
+          "magic": 0,
+          "defense": 6,
+          "baseline": "equipment:underworld_sword"
+        },
+        {
+          "id": "equipment:trial_ur_beast_king_greatsword",
+          "name": "試験UR・獣王の大剣",
+          "slot": "hands",
+          "rarity": "ur",
+          "physical": 24,
+          "magic": 0,
+          "defense": 0,
+          "baseline": "equipment:beast_king_greatsword"
+        },
+        {
+          "id": "equipment:trial_ur_spirit_dagger",
+          "name": "試験UR・霊晶の短剣",
+          "slot": "hands",
+          "rarity": "ur",
+          "physical": 12,
+          "magic": 15,
+          "defense": 0,
+          "baseline": "equipment:spirit_dagger"
+        },
+        {
+          "id": "equipment:trial_ur_spirit_staff",
+          "name": "試験UR・霊晶の魔杖",
+          "slot": "hands",
+          "rarity": "ur",
+          "physical": 0,
+          "magic": 24,
+          "defense": 0,
+          "baseline": "equipment:spirit_staff"
+        },
+        {
+          "id": "equipment:trial_ur_spirit_ring",
+          "name": "試験UR・霊晶の指輪",
+          "slot": "ring",
+          "rarity": "ur",
+          "physical": 0,
+          "magic": 10,
+          "defense": 3,
+          "baseline": "equipment:spirit_ring"
+        },
+        {
+          "id": "equipment:trial_ur_beast_king_boots",
+          "name": "試験UR・獣王の靴",
+          "slot": "legs",
+          "rarity": "ur",
+          "physical": 3,
+          "magic": 0,
+          "defense": 9,
+          "baseline": "equipment:beast_king_boots"
+        }
+      ]
+    },
+    {
+      "rarity": "lr",
+      "chapter": "第3章",
+      "scale": 200,
+      "items": [
+        {
+          "id": "equipment:trial_lr_ancient_helm",
+          "name": "試験LR・太古の兜",
+          "slot": "head",
+          "rarity": "lr",
+          "physical": 0,
+          "magic": 4,
+          "defense": 14,
+          "baseline": "equipment:ancient_helm"
+        },
+        {
+          "id": "equipment:trial_lr_ancient_pendant",
+          "name": "試験LR・太古の首飾り",
+          "slot": "necklace",
+          "rarity": "lr",
+          "physical": 4,
+          "magic": 16,
+          "defense": 0,
+          "baseline": "equipment:ancient_pendant"
+        },
+        {
+          "id": "equipment:trial_lr_underworld_vest",
+          "name": "試験LR・冥府鉄の胴衣",
+          "slot": "body",
+          "rarity": "lr",
+          "physical": 0,
+          "magic": 0,
+          "defense": 20,
+          "baseline": "equipment:underworld_vest"
+        },
+        {
+          "id": "equipment:trial_lr_beast_king_bracer",
+          "name": "試験LR・獣王の腕甲",
+          "slot": "arms",
+          "rarity": "lr",
+          "physical": 16,
+          "magic": 0,
+          "defense": 6,
+          "baseline": "equipment:beast_king_bracer"
+        },
+        {
+          "id": "equipment:trial_lr_spirit_charm",
+          "name": "試験LR・霊晶の護符",
+          "slot": "relic",
+          "rarity": "lr",
+          "physical": 6,
+          "magic": 10,
+          "defense": 6,
+          "baseline": "equipment:spirit_charm"
+        },
+        {
+          "id": "equipment:trial_lr_underworld_sword",
+          "name": "試験LR・冥府鉄の剣",
+          "slot": "hands",
+          "rarity": "lr",
+          "physical": 24,
+          "magic": 0,
+          "defense": 8,
+          "baseline": "equipment:underworld_sword"
+        },
+        {
+          "id": "equipment:trial_lr_beast_king_greatsword",
+          "name": "試験LR・獣王の大剣",
+          "slot": "hands",
+          "rarity": "lr",
+          "physical": 32,
+          "magic": 0,
+          "defense": 0,
+          "baseline": "equipment:beast_king_greatsword"
+        },
+        {
+          "id": "equipment:trial_lr_spirit_dagger",
+          "name": "試験LR・霊晶の短剣",
+          "slot": "hands",
+          "rarity": "lr",
+          "physical": 16,
+          "magic": 20,
+          "defense": 0,
+          "baseline": "equipment:spirit_dagger"
+        },
+        {
+          "id": "equipment:trial_lr_spirit_staff",
+          "name": "試験LR・霊晶の魔杖",
+          "slot": "hands",
+          "rarity": "lr",
+          "physical": 0,
+          "magic": 32,
+          "defense": 0,
+          "baseline": "equipment:spirit_staff"
+        },
+        {
+          "id": "equipment:trial_lr_spirit_ring",
+          "name": "試験LR・霊晶の指輪",
+          "slot": "ring",
+          "rarity": "lr",
+          "physical": 0,
+          "magic": 14,
+          "defense": 4,
+          "baseline": "equipment:spirit_ring"
+        },
+        {
+          "id": "equipment:trial_lr_beast_king_boots",
+          "name": "試験LR・獣王の靴",
+          "slot": "legs",
+          "rarity": "lr",
+          "physical": 4,
+          "magic": 0,
+          "defense": 12,
+          "baseline": "equipment:beast_king_boots"
+        }
+      ]
+    },
+    {
+      "rarity": "gr",
+      "chapter": "後続章",
+      "scale": 250,
+      "items": [
+        {
+          "id": "equipment:trial_gr_ancient_helm",
+          "name": "試験GR・太古の兜",
+          "slot": "head",
+          "rarity": "gr",
+          "physical": 0,
+          "magic": 5,
+          "defense": 17,
+          "baseline": "equipment:ancient_helm"
+        },
+        {
+          "id": "equipment:trial_gr_ancient_pendant",
+          "name": "試験GR・太古の首飾り",
+          "slot": "necklace",
+          "rarity": "gr",
+          "physical": 5,
+          "magic": 20,
+          "defense": 0,
+          "baseline": "equipment:ancient_pendant"
+        },
+        {
+          "id": "equipment:trial_gr_underworld_vest",
+          "name": "試験GR・冥府鉄の胴衣",
+          "slot": "body",
+          "rarity": "gr",
+          "physical": 0,
+          "magic": 0,
+          "defense": 25,
+          "baseline": "equipment:underworld_vest"
+        },
+        {
+          "id": "equipment:trial_gr_beast_king_bracer",
+          "name": "試験GR・獣王の腕甲",
+          "slot": "arms",
+          "rarity": "gr",
+          "physical": 20,
+          "magic": 0,
+          "defense": 7,
+          "baseline": "equipment:beast_king_bracer"
+        },
+        {
+          "id": "equipment:trial_gr_spirit_charm",
+          "name": "試験GR・霊晶の護符",
+          "slot": "relic",
+          "rarity": "gr",
+          "physical": 7,
+          "magic": 12,
+          "defense": 7,
+          "baseline": "equipment:spirit_charm"
+        },
+        {
+          "id": "equipment:trial_gr_underworld_sword",
+          "name": "試験GR・冥府鉄の剣",
+          "slot": "hands",
+          "rarity": "gr",
+          "physical": 30,
+          "magic": 0,
+          "defense": 10,
+          "baseline": "equipment:underworld_sword"
+        },
+        {
+          "id": "equipment:trial_gr_beast_king_greatsword",
+          "name": "試験GR・獣王の大剣",
+          "slot": "hands",
+          "rarity": "gr",
+          "physical": 40,
+          "magic": 0,
+          "defense": 0,
+          "baseline": "equipment:beast_king_greatsword"
+        },
+        {
+          "id": "equipment:trial_gr_spirit_dagger",
+          "name": "試験GR・霊晶の短剣",
+          "slot": "hands",
+          "rarity": "gr",
+          "physical": 20,
+          "magic": 25,
+          "defense": 0,
+          "baseline": "equipment:spirit_dagger"
+        },
+        {
+          "id": "equipment:trial_gr_spirit_staff",
+          "name": "試験GR・霊晶の魔杖",
+          "slot": "hands",
+          "rarity": "gr",
+          "physical": 0,
+          "magic": 40,
+          "defense": 0,
+          "baseline": "equipment:spirit_staff"
+        },
+        {
+          "id": "equipment:trial_gr_spirit_ring",
+          "name": "試験GR・霊晶の指輪",
+          "slot": "ring",
+          "rarity": "gr",
+          "physical": 0,
+          "magic": 17,
+          "defense": 5,
+          "baseline": "equipment:spirit_ring"
+        },
+        {
+          "id": "equipment:trial_gr_beast_king_boots",
+          "name": "試験GR・獣王の靴",
+          "slot": "legs",
+          "rarity": "gr",
+          "physical": 5,
+          "magic": 0,
+          "defense": 15,
+          "baseline": "equipment:beast_king_boots"
+        }
+      ]
+    }
+  ]
+}

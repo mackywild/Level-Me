@@ -107,6 +107,10 @@ void main(){
   final published=jsonEncode(restored.state.toJson());
   await expectLater(restored.restoreBackup(),throwsFormatException);
   expect(await primary.readAsString(),saved);expect(jsonEncode(restored.state.toJson()),published);
+  expect(restored.ready,false);
+  await restored.initialize();
+  expect(restored.ready,true);
+  expect(restored.state.world.battle!.toJson(),healed.toJson());
   await restored.worldCommand(WorldCommand.retreat,healed.id,healed.turn,expectedGeneration:restored.restoreGeneration);
   for(final item in [a,b]){
    await restored.unequipWorldItem(item.slot,expectedGeneration:restored.restoreGeneration);

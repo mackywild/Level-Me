@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:level_me/models/app_state.dart';
+import 'package:level_me/services/local_store.dart';
+import 'package:level_me/world/world_catalog.dart';
 import 'package:level_me/world/abyss_approved_skill_catalog.dart';
 import 'package:level_me/world/abyss_equipment.dart';
 import 'package:level_me/world/abyss_equipment_enhancement_draw.dart';
@@ -17,7 +20,7 @@ void main(){
  final raw=jsonDecode(File('test/fixtures/upper_rarity_trial.json').readAsStringSync()) as Map<String,dynamic>;
  final root=jsonDecode(File(AbyssMaster.assetPath).readAsStringSync()) as Map<String,dynamic>;
  final ordinary=AbyssApprovedSkillCatalog.ordinary(),relic=AbyssApprovedSkillCatalog.relic();
- test('upper trial: 33 distinct items, eight slots and approved milestone histories',(){
+ test('upper trial: 33 distinct items, eight slots and approved milestone histories',() async {
   expect(raw['approved'],false);
   final all=<EquipmentDefinition>[];
   final inv=AbyssInventory();inv.activateEquipmentSkills(36);inv.addStack('item:trial',660);
@@ -50,6 +53,48 @@ void main(){
   ordinary.validateInventory(restored,allowRelicHistory:true);
   RelicEnhancementDraw.validateInventory(restored,relic);
   expect(restored.toJson(),inv.toJson());
+  // Explicit test catalog only: write all 33 +20 histories to a real LocalStore.
+  WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
+  final dir=await Directory.systemTemp.createTemp('upper-rarity-trial-');
+  addTearDown(()=>dir.delete(recursive:true));
+  final catalog=EquipmentCatalog(all);
+  void validate(AppStateData data){
+   for(final item in data.inventory.equipment.values){catalog.require(item);}
+   ordinary.validateInventory(data.inventory,allowRelicHistory:true);
+   RelicEnhancementDraw.validateInventory(data.inventory,relic);
+  }
+  final store=LocalStore(directory:dir)..validatePlayer=validate;
+  final initial=AppStateData.initial().toJson();
+  initial['inventory']=inv.toJson();
+  final player=AppStateData.fromJson(jsonDecode(jsonEncode(initial)) as Map<String,dynamic>);
+  await store.save(player);
+  final primary=File('${dir.path}/${LocalStore.fileName}');
+  final bytes=await primary.readAsString();
+  final reopened=LocalStore(directory:dir)..validatePlayer=validate;
+  final loaded=await reopened.load();
+  expect(loaded.inventory.toJson(),inv.toJson());
+  expect(loaded.inventory.equipment.length,33);
+  expect(loaded.inventory.equipment.values.every((e)=>e.enhancement==20),true);
+  final baseStats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);
+  for(final item in loaded.inventory.equipment.values.toList()){
+   loaded.inventory.equip(item.id);
+   final def=catalog.require(item);
+   // Other slots can still be equipped; compare the total from the actual loadout.
+   final equipped=loaded.inventory.equipped.values.map((id)=>catalog.require(loaded.inventory.equipment[id]!)).toList();
+   expect(equipped.contains(def),true);
+   final stats=catalog.apply(baseStats,loaded.inventory,scaling:const EnhancementScaling.approved());
+   expect(stats.physical,baseStats.physical+equipped.fold<int>(0,(v,d)=>v+d.physical*2));
+   expect(stats.magic,baseStats.magic+equipped.fold<int>(0,(v,d)=>v+d.magic*2));
+   expect(stats.defense,baseStats.defense+equipped.fold<int>(0,(v,d)=>v+d.defense*2));
+  }
+  expect(await primary.readAsString(),bytes);
+  // Normal prologue catalog must not accept the explicitly injected candidate equipment.
+  final prologue=AbyssMaster.fromJson(jsonEncode(root)).equipment;
+  final normal=LocalStore(directory:dir)..validatePlayer=(data){
+   for(final item in data.inventory.equipment.values){prologue.require(item);}
+  };
+  await expectLater(normal.load(),throwsStateError);
+  expect(await primary.readAsString(),bytes);
  });
  test('upper probability and pity remain isolated from prologue unlocks',(){
   const policy=SummonPolicy();
@@ -65,9 +110,20 @@ void main(){
    expect(pity.rarity,rarity);expect(pity.misses[rarity],0);
   }
   expect(SummonEngine.highestUnlockedFor(WorldState()),EquipmentRarity.r);
-  final candidate=(raw['tiers'] as List).first['items'].first;
-  final changed={...root,'equipment':[...(root['equipment'] as List),candidate]};
-  expect(()=>AbyssMaster.fromJson(jsonEncode(changed)),throwsFormatException);
+  final cleared=WorldState(cleared:{for(var n=1;n<=21;n++)WorldCatalog.mainId(n)});
+  expect(SummonEngine.highestUnlockedFor(cleared),EquipmentRarity.ssr);
+  final lockedMisses={for(final tier in [EquipmentRarity.ur,EquipmentRarity.lr,EquipmentRarity.gr,EquipmentRarity.ex])tier:SummonPolicy.pityLimits[tier]!-1};
+  for(var roll=0;roll<10000;roll++){
+   final outcome=policy.draw(highestUnlocked:SummonEngine.highestUnlockedFor(cleared),roll:roll,misses:lockedMisses,guaranteeSr:true);
+   expect(outcome.rarity.index,lessThanOrEqualTo(EquipmentRarity.ssr.index));
+   for(final tier in lockedMisses.keys){expect(outcome.misses[tier],lockedMisses[tier]);}
+  }
+  for(final tier in raw['tiers'] as List){
+   for(final candidate in tier['items'] as List){
+    final changed={...root,'equipment':[...(root['equipment'] as List),candidate]};
+    expect(()=>AbyssMaster.fromJson(jsonEncode(changed)),throwsFormatException);
+   }
+  }
   expect(AbyssMaster.fromJson(jsonEncode(root)).enabled,false);
  });
 }

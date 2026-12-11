@@ -1,10 +1,12 @@
-# LEVEL ME 3D visual blockout
+# LEVEL ME 3D visual blockout (DEC-059)
 
-This independent Godot 4 prototype is not the production game, not a generated character mesh, and not connected to Flutter or the player's save. Its placeholder meshes and HP changes exist only to demonstrate a 3D camera and animation flow.
+Godot 4.5.1 Compatibility preview, independent from production saves. Placeholder geometry, HP and animations are not actual game rules or generated character assets.
 
-Open project.godot with Godot 4 and run the scene (F6/F5). Click Attack / Guard / Reset. A headless import/syntax smoke check can be run with:
+Open project.godot and run (F5). Select ST01 and Start preview; Attack / Guard / Reset / Stage select. ST02/03 are placeholders for unmade assets, not actual progression gates. No rewards or persistence.
+
 ```sh
-godot --headless --path prototypes/level-me-3d --editor --import
-godot --headless --path prototypes/level-me-3d --quit-after 2
+godot --headless --path prototypes/level-me-3d --editor --import --quit
+godot --headless --path prototypes/level-me-3d --script res://smoke.gd
 ```
-These commands have not been run in the authoring environment (Godot unavailable). Android export and device performance are pending. The Flutter app and existing saves are untouched. See ../../docs/LEVEL_ME_3D_PIVOT.md.
+
+The GitHub workflow runs these checks on the pinned preview version. Headless tests do not verify graphics, Android embedding, Android landscape behavior or FPS. Flutter requests landscape at startup in this PR; all screens require layout/device validation before release. See ../../docs/LEVEL_ME_3D_PIVOT.md.

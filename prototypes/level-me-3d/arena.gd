@@ -9,25 +9,29 @@ var reset_button: Button
 var hero_hp: int = 100
 var foe_hp: int = 100
 var busy: bool = false
+var active: bool = false
+var stage_select: OptionButton
+var start_button: Button
+var back_button: Button
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#171a29")
+	env.background_color = Color("#0b0c11")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#8795b6")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.35
 	world.environment = env
 	add_child(world)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-50, -25, 0)
-	light.light_energy = 1.2
+	light.light_energy = 0.85
 	light.shadow_enabled = true
 	add_child(light)
 	var camera := Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(6, 4.4, 8.6)
+	camera.position = Vector3(-5.4, 3.6, 7.6)
 	camera.look_at(Vector3(0, 0.8, 0))
 	camera.current = true
 	var floor_mesh := CylinderMesh.new()
@@ -55,6 +59,15 @@ func _ready() -> void:
 	title.text = "LEVEL ME | 3D prototype"
 	title.add_theme_font_size_override("font_size", 28)
 	panel.add_child(title)
+	stage_select = OptionButton.new()
+	stage_select.add_item("ST01 | Blood Contract (preview)", 1)
+	stage_select.add_item("ST02 | Locked - asset pending", 2)
+	stage_select.add_item("ST03 | Locked - asset pending", 3)
+	stage_select.set_item_disabled(1, true)
+	stage_select.set_item_disabled(2, true)
+	stage_select.select(0)
+	panel.add_child(stage_select)
+	start_button = _button(panel, "Start preview", _start_stage)
 	status = Label.new()
 	status.add_theme_font_size_override("font_size", 20)
 	panel.add_child(status)
@@ -63,7 +76,8 @@ func _ready() -> void:
 	attack_button = _button(buttons, "Attack", _attack)
 	guard_button = _button(buttons, "Guard", _guard)
 	reset_button = _button(buttons, "Reset", _reset)
-	_refresh("Visual blockout")
+	back_button = _button(buttons, "Stage select", _back_to_stages)
+	_refresh("Select ST01 - visual preview only")
 
 func _mesh(parent: Node3D, shape: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -97,7 +111,7 @@ func _fighter(at: Vector3, armor: Color, accent: Color) -> Node3D:
 	_mesh(root, leg, Vector3(0.18, 0.35, 0), armor)
 	return root
 
-func _button(parent: HBoxContainer, caption: String, action: Callable) -> Button:
+func _button(parent: Container, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.custom_minimum_size = Vector2(120, 58)
@@ -107,12 +121,34 @@ func _button(parent: HBoxContainer, caption: String, action: Callable) -> Button
 
 func _refresh(message: String) -> void:
 	status.text = "HP %d   |   Enemy HP %d\n%s" % [hero_hp, foe_hp, message]
-	attack_button.disabled = busy or hero_hp <= 0 or foe_hp <= 0
+	hero.visible = active
+	foe.visible = active
+	stage_select.visible = not active
+	start_button.visible = not active
+	attack_button.visible = active
+	guard_button.visible = active
+	reset_button.visible = active
+	back_button.visible = active
+	attack_button.disabled = not active or busy or hero_hp <= 0 or foe_hp <= 0
 	guard_button.disabled = attack_button.disabled
-	reset_button.disabled = busy
+	reset_button.disabled = not active or busy
+	back_button.disabled = not active or busy
+	start_button.disabled = active or busy
+
+func _start_stage() -> void:
+	if active or busy or stage_select.get_selected_id() != 1:
+		return
+	active = true
+	_reset()
+
+func _back_to_stages() -> void:
+	if not active or busy:
+		return
+	active = false
+	_refresh("Select ST01 - visual preview only")
 
 func _attack() -> void:
-	if busy or hero_hp <= 0 or foe_hp <= 0:
+	if not active or busy or hero_hp <= 0 or foe_hp <= 0:
 		return
 	busy = true
 	_refresh("Attack animation")
@@ -129,7 +165,7 @@ func _attack() -> void:
 	_refresh("Preview victory" if foe_hp == 0 else ("Preview defeat" if hero_hp == 0 else "Attack complete"))
 
 func _guard() -> void:
-	if busy or hero_hp <= 0 or foe_hp <= 0:
+	if not active or busy or hero_hp <= 0 or foe_hp <= 0:
 		return
 	busy = true
 	_refresh("Guard animation")
@@ -147,7 +183,7 @@ func _counter(damage: int) -> void:
 		hero.rotation.z = PI / 2
 
 func _reset() -> void:
-	if busy:
+	if not active or busy:
 		return
 	hero_hp = 100
 	foe_hp = 100

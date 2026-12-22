@@ -51,3 +51,9 @@ Q136〜149の未承認事項、RV-271/RV-280、公開前ゲートは別途継続
 - https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_3d_scenes/available_formats.html
 - https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html
 - https://docs.godotengine.org/en/latest/tutorials/platform/android/embedding_in_android_projects.html （latest、採用バージョンで照合が必要）
+
+## DEC-060: HERO-001 外見承認・悪魔契約による外見変化（2026-12-22）
+- 本人写真を基に制作した主人公設定画を承認。通常時は承認済み外見、異形は右腕。写真にない体格・背面は仮設定。元写真はリポジトリに登録しない。
+- 各悪魔との契約時はその悪魔固有の瞳を持ち、その悪魔の色でハイライトがかかる。契約色・瞳形状は各悪魔の個別デザインで確定。
+- 実装案：共通GLBと瞳/発光マテリアルの差し替え。ハイライトの具体的な部位、複数契約時の優先順位、解除時の挙動は未確定。描画は既存戦闘・保存ルールを変更しない。
+- 設定画承認済み、実GLB・リグ・実機検証は未完。外部生成サービスへの素材送信・課金は未実施。

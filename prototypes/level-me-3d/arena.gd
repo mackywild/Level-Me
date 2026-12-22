@@ -13,6 +13,11 @@ var active: bool = false
 var stage_select: OptionButton
 var start_button: Button
 var back_button: Button
+var contract_select: OptionButton
+var contract_parts: Array[StandardMaterial3D] = []
+var eye_material: StandardMaterial3D
+const PREVIEW_COLORS = [Color("#c33045"), Color("#36aaff"), Color("#a855f7")]
+const NORMAL_EYE = Color("#594438")
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -47,6 +52,7 @@ func _ready() -> void:
 	hero = _fighter(Vector3(-2, 0, 0), Color("#24232d"), Color("#c33045"))
 	foe = _fighter(Vector3(2, 0, 0), Color("#4b5a70"), Color("#70c1e8"))
 	foe.rotation.y = PI
+	_build_contract_parts()
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	var margin := MarginContainer.new()
@@ -67,6 +73,14 @@ func _ready() -> void:
 	stage_select.set_item_disabled(2, true)
 	stage_select.select(0)
 	panel.add_child(stage_select)
+	contract_select = OptionButton.new()
+	contract_select.add_item("Normal", 0)
+	contract_select.add_item("Red (test)", 1)
+	contract_select.add_item("Blue (test)", 2)
+	contract_select.add_item("Violet (test)", 3)
+	contract_select.select(0)
+	contract_select.item_selected.connect(_apply_contract)
+	panel.add_child(contract_select)
 	start_button = _button(panel, "Start preview", _start_stage)
 	status = Label.new()
 	status.add_theme_font_size_override("font_size", 20)
@@ -103,13 +117,45 @@ func _fighter(at: Vector3, armor: Color, accent: Color) -> Node3D:
 	_mesh(root, head, Vector3(0, 1.85, 0), Color("#b6adb1"))
 	var arm := BoxMesh.new()
 	arm.size = Vector3(0.23, 0.7, 0.23)
-	_mesh(root, arm, Vector3(-0.48, 1.1, 0), armor)
-	_mesh(root, arm, Vector3(0.48, 1.1, 0), accent)
+	_mesh(root, arm, Vector3(-0.48, 1.1, 0), accent)
+	_mesh(root, arm, Vector3(0.48, 1.1, 0), armor)
 	var leg := BoxMesh.new()
 	leg.size = Vector3(0.26, 0.65, 0.3)
 	_mesh(root, leg, Vector3(-0.18, 0.35, 0), armor)
 	_mesh(root, leg, Vector3(0.18, 0.35, 0), armor)
 	return root
+
+# Placeholder surfaces only; final GLB will supply authored eyes and materials.
+func _build_contract_parts() -> void:
+	var hair := BoxMesh.new()
+	hair.size = Vector3(0.32, 0.08, 0.26)
+	var armor := BoxMesh.new()
+	armor.size = Vector3(0.28, 0.06, 0.04)
+	var claw := BoxMesh.new()
+	claw.size = Vector3(0.12, 0.32, 0.13)
+	for part in [_mesh(hero, hair, Vector3(0, 2.06, 0), Color("#24232d")), _mesh(hero, armor, Vector3(0, 1.4, 0.2), Color("#24232d")), _mesh(hero, claw, Vector3(-0.48, 0.7, 0), Color("#c33045"))]:
+		contract_parts.append(part.material_override as StandardMaterial3D)
+	var eye := SphereMesh.new()
+	eye.radius = 0.035
+	eye.height = 0.07
+	var left := _mesh(hero, eye, Vector3(-0.085, 1.88, 0.2), NORMAL_EYE)
+	var right := _mesh(hero, eye, Vector3(0.085, 1.88, 0.2), NORMAL_EYE)
+	eye_material = left.material_override as StandardMaterial3D
+	right.material_override = eye_material
+
+func _apply_contract(index: int) -> void:
+	if active or busy or index < 0 or index > PREVIEW_COLORS.size():
+		return
+	var normal := index == 0
+	var color: Color = NORMAL_EYE if normal else PREVIEW_COLORS[index - 1]
+	eye_material.albedo_color = color
+	eye_material.emission_enabled = not normal
+	eye_material.emission = color
+	for i in range(contract_parts.size()):
+		var material := contract_parts[i]
+		material.albedo_color = (Color("#c33045") if i == 2 else Color("#24232d")) if normal else color
+		material.emission_enabled = not normal
+		material.emission = color
 
 func _button(parent: Container, caption: String, action: Callable) -> Button:
 	var button := Button.new()
@@ -124,6 +170,8 @@ func _refresh(message: String) -> void:
 	hero.visible = active
 	foe.visible = active
 	stage_select.visible = not active
+	contract_select.visible = not active
+	contract_select.disabled = active or busy
 	start_button.visible = not active
 	attack_button.visible = active
 	guard_button.visible = active
@@ -138,6 +186,7 @@ func _refresh(message: String) -> void:
 func _start_stage() -> void:
 	if active or busy or stage_select.get_selected_id() != 1:
 		return
+	_apply_contract(contract_select.selected)
 	active = true
 	_reset()
 

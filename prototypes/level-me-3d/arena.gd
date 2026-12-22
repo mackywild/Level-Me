@@ -39,16 +39,9 @@ func _ready() -> void:
 	camera.position = Vector3(-5.4, 3.6, 7.6)
 	camera.look_at(Vector3(0, 0.8, 0))
 	camera.current = true
-	var floor_mesh := CylinderMesh.new()
-	floor_mesh.top_radius = 5.5
-	floor_mesh.bottom_radius = 5.5
-	floor_mesh.height = 0.3
-	_mesh(self, floor_mesh, Vector3(0, -0.2, 0), Color("#303443"))
-	for i in range(12):
-		var angle: float = TAU * float(i) / 12.0
-		var pillar := BoxMesh.new()
-		pillar.size = Vector3(0.38, 1.8, 0.38)
-		_mesh(self, pillar, Vector3(cos(angle) * 5, 0.85, sin(angle) * 5), Color("#54596d"))
+	var stage := preload("res://st01.glb").instantiate()
+	stage.name = "ST01"
+	add_child(stage)
 	hero = _fighter(Vector3(-2, 0, 0), Color("#24232d"), Color("#c33045"))
 	foe = _fighter(Vector3(2, 0, 0), Color("#4b5a70"), Color("#70c1e8"))
 	foe.rotation.y = PI

@@ -15,8 +15,10 @@ import 'services/portable_backup.dart';
 import 'theme/app_theme.dart';
 import 'world/world_catalog.dart';
 import 'world/abyss_master.dart';
-void main(){
+Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
+ // DEC-059: the 3D migration uses landscape throughout.
+ await SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft,DeviceOrientation.landscapeRight]);
  final controller=AppController(LocalStore(),portableBackup:PortableBackup(),loadAbyssMaster:loadProductionMasters);
  runApp(LevelMeApp(controller:controller));
 }

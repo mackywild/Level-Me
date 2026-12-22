@@ -1,0 +1,41 @@
+name: Godot 3D prototype smoke
+
+on:
+  pull_request:
+    paths:
+      - 'prototypes/level-me-3d/**'
+      - '.github/workflows/godot-prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'prototypes/level-me-3d/**'
+      - '.github/workflows/godot-prototype.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned Godot preview engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=Godot_v4.5.1-stable_linux.x86_64.zip
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/$asset" -o "$RUNNER_TEMP/$asset"
+          unzip -q "$RUNNER_TEMP/$asset" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.5.1-stable_linux.x86_64"
+      - name: Import and run visual flow smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT="$RUNNER_TEMP/godot/Godot_v4.5.1-stable_linux.x86_64"
+          "$GODOT" --version
+          "$GODOT" --headless --path prototypes/level-me-3d --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          timeout 60 "$GODOT" --headless --path prototypes/level-me-3d --script res://smoke.gd 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
+          grep -q '3D_SMOKE_OK' "$RUNNER_TEMP/godot-smoke.log"
+          if grep -E 'SCRIPT ERROR|^ERROR:' "$RUNNER_TEMP/godot-import.log" "$RUNNER_TEMP/godot-smoke.log"; then exit 1; fi

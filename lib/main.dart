@@ -11,6 +11,7 @@ import 'screens/home_screen.dart';
 import 'screens/quests_screen.dart';
 import 'screens/world_screen.dart';
 import 'services/local_store.dart';
+import 'services/st01_channel.dart';
 import 'services/portable_backup.dart';
 import 'theme/app_theme.dart';
 import 'world/world_catalog.dart';
@@ -20,6 +21,9 @@ Future<void> main() async {
  // DEC-059: the 3D migration uses landscape throughout.
  await SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft,DeviceOrientation.landscapeRight]);
  final controller=AppController(LocalStore(),portableBackup:PortableBackup(),loadAbyssMaster:loadProductionMasters);
+ if (Platform.isAndroid && const bool.fromEnvironment("ST01_HOST")) {
+  St01Channel.channel.setMethodCallHandler(St01Channel(controller).handle);
+ }
  runApp(LevelMeApp(controller:controller));
 }
 Future<AbyssMaster> loadProductionMasters() async {

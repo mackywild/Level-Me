@@ -9,6 +9,27 @@ import 'package:level_me/services/st01_channel.dart';
 import 'package:level_me/world/world_catalog.dart';
 
 void main() {
+  for (final action in ['heavyClaw', 'magic']) {
+    test('ST01 commits $action once and reports its resource cost', () async {
+      WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
+      final dir = await Directory.systemTemp.createTemp('skill-');
+      addTearDown(() => dir.delete(recursive: true));
+      final app = AppController(LocalStore(directory: dir));
+      addTearDown(app.dispose);
+      await app.initialize();
+      await app.startWorldBattle('p01_main');
+      final view = St01Session.attach(app, 'skill');
+      final before = view.snapshot();
+      expect(before[action], action == 'magic' ? 'MAG 6' : 'PHY 9');
+      final command = {...before, 'command': action, 'request': 1};
+      final result = await view.submit(command);
+      expect(result['request'], 1);
+      expect(result['enemyHp'] as int, lessThan(before['enemyHp'] as int));
+      await expectLater(view.submit(command), throwsStateError);
+      expect(view.snapshot(), result);
+    });
+  }
+
   test('Android channel rejects late detach and waits for pending writes', () async {
     WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
     final dir = await Directory.systemTemp.createTemp('st01-channel-');

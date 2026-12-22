@@ -28,3 +28,15 @@ Start the first main encounter (p01_main), then use 「3D戦闘を開く（試�
 LevelActivity opens BattleActivity in :st01 with an initial snapshot and Messenger. The LevelBattle plugin forwards claw and guard through com.mackywild.level_me/st01 to Dart. Only committed results update HP. On timeout, exit or an invalid response, return to Flutter. Reopening attaches a new session and never replays pending input.
 
 Device checks still required: open and close twice, attack and guard, return mid-animation, background and resume, kill the child process and verify that HP, turns and rewards match Flutter. Test on a disposable save.
+
+## Skill FX and frame timing
+
+In an active Android ST01 battle, Twin Claw and Arc Bolt spend the PHY or MAG shown by Dart. Locked buttons cannot send commands. Normal standalone previews do not write saves.
+
+To measure without spending resources, tap **30s FX test / No cost**. It alternates the same two animations locally and locks battle commands. Wait for the last pose to finish. Record the device model, Android version, resolution, power mode, average FPS and p95 frame time (95% of measured frame intervals were at or below this many milliseconds). Toggle **Low power** and repeat. The target is at least 30 FPS. Use the same device orientation and thermal conditions. Backgrounding restarts the measurement on resume. Frame timing uses Godot frame_post_draw intervals, not GPU-only time or display presentation timestamps. Results stay on screen until the next run, quality change or resume. Android logs include the ST01_PERF tag.
+
+For desktop regression comparisons, import the project then run from the repository root with a real rendering driver:
+
+```sh
+godot --path prototypes/level-me-3d --resolution 960x540 --script "$PWD/tool/st01/benchmark.gd"
+```

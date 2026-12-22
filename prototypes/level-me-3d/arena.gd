@@ -22,8 +22,12 @@ var foe_hp: int = 100
 var busy: bool = false
 var active: bool = false
 var quality: CheckButton
-var fps: Label
-var elapsed := 0.0
+var fps := preload("res://frame_meter.gd").new()
+var fx := preload("res://battle_fx.gd").new()
+var skills := {}
+var controls := VBoxContainer.new()
+var measure: Button
+var measuring := false
 var stage_select: OptionButton
 var start_button: Button
 var back_button: Button
@@ -37,7 +41,12 @@ func _ready() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#0b0c11")
+	env.background_color = Color("#241c33")
+	env.fog_enabled = true
+	env.fog_light_color = Color("#251e34")
+	env.fog_density = 0.019
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 0.9
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#8795b6")
 	env.ambient_light_energy = 0.35
@@ -45,14 +54,16 @@ func _ready() -> void:
 	add_child(world)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-50, -25, 0)
-	light.light_energy = 0.85
+	light.light_energy = 0.96
+	light.light_color = Color("#ffe3ca")
+	light.directional_shadow_max_distance = 22
 	light.shadow_enabled = true
 	add_child(light)
 	var camera := Camera3D.new()
-	camera.fov = 49
+	camera.fov = 38
 	add_child(camera)
-	camera.position = Vector3(-5.4, 3.6, 7.6)
-	camera.look_at(Vector3(0, 0.8, 0))
+	camera.position = Vector3(-4.1, 2.75, 6.85)
+	camera.look_at(Vector3(0, 0.96, 0))
 	camera.current = true
 	var stage := preload("res://st01.glb").instantiate()
 	stage.name = "ST01"
@@ -65,8 +76,15 @@ func _ready() -> void:
 	rim.position = Vector3(1, 2.7, -2)
 	rim.light_color = Color("#77bbff")
 	rim.omni_range = 7
-	rim.light_energy = 2.8
+	rim.light_energy = 1.85
 	add_child(rim)
+	var ember := OmniLight3D.new()
+	ember.position = Vector3(-2.4, 1.8, 1.1)
+	ember.light_color = Color("#ff4b38")
+	ember.omni_range = 4.0
+	ember.light_energy = 0.76
+	add_child(ember)
+	add_child(fx)
 	_build_contract_parts()
 	buckler = hero.add_buckler()
 	timeout.one_shot = true
@@ -74,15 +92,27 @@ func _ready() -> void:
 	add_child(timeout)
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	var margin := MarginContainer.new()
+	ui.add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	controls.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	controls.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	controls.offset_bottom = -20
+	var margin := PanelContainer.new()
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("#100f1ed9")
+	plate.border_color = Color("#d6ab76")
+	plate.border_width_left = 3
+	plate.set_content_margin_all(12)
+	margin.add_theme_stylebox_override("panel", plate)
 	ui.add_child(margin)
 	margin.position = Vector2(24, 24)
 	var panel := VBoxContainer.new()
 	panel.custom_minimum_size = Vector2(400, 0)
 	margin.add_child(panel)
 	var title := Label.new()
-	title.text = "LEVEL ME | 3D prototype"
-	title.add_theme_font_size_override("font_size", 28)
+	title.text = "ST01   /   BLOOD CONTRACT"
+	title.add_theme_font_size_override("font_size", 18)
+	title.modulate = Color("#ffd792")
 	panel.add_child(title)
 	stage_select = OptionButton.new()
 	stage_select.add_item("ST01 | Blood Contract (preview)", 1)
@@ -105,26 +135,37 @@ func _ready() -> void:
 	quality.toggled.connect(func(enabled: bool):
 		light.shadow_enabled = not enabled
 		rim.visible = not enabled
+		ember.visible = not enabled
+		fx.low = enabled
+		fps.restart(enabled)
 		get_viewport().scaling_3d_scale = 0.75 if enabled else 1.0
 	)
-	panel.add_child(quality)
+	var settings := HBoxContainer.new()
+	panel.add_child(settings)
+	settings.add_child(quality)
 	equipment.text = "Bronze buckler (preview)"
 	equipment.toggled.connect(func(enabled: bool): buckler.visible = enabled)
 	panel.add_child(equipment)
-	fps = Label.new()
+	fps.modulate = Color("#abd4f1")
 	panel.add_child(fps)
+	measure = _button(settings, "30s FX test  /  No cost", _measure)
+	measure.custom_minimum_size.y = 44
 	start_button = _button(panel, "Start preview", _start_stage)
 	status = Label.new()
 	status.add_theme_font_size_override("font_size", 20)
 	panel.add_child(status)
 	var buttons := HBoxContainer.new()
-	panel.add_child(buttons)
+	controls.add_child(buttons)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	attack_button = _button(buttons, "Attack", _attack)
 	guard_button = _button(buttons, "Guard", _guard)
+	skills.heavyClaw = _button(buttons, "Twin Claw", _skill.bind("heavyClaw"))
+	skills.magic = _button(buttons, "Arc Bolt", _skill.bind("magic"))
 	reset_button = _button(buttons, "Reset", _reset)
 	back_button = _button(buttons, "Stage select", _back_to_stages)
 	var previews := HBoxContainer.new()
-	panel.add_child(previews)
+	controls.add_child(previews)
+	previews.alignment = BoxContainer.ALIGNMENT_CENTER
 	for label in ["Time stop", "Rewind", "Acceleration"]:
 		effects.add_item(label)
 	previews.add_child(effects)
@@ -132,7 +173,13 @@ func _ready() -> void:
 	_refresh("Select ST01 - visual preview only")
 
 	if Engine.has_singleton("LevelBattle"):
-		_connect_android(Engine.get_singleton("LevelBattle"), panel)
+		var exit_panel := VBoxContainer.new()
+		ui.add_child(exit_panel)
+		exit_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		exit_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		exit_panel.offset_right = -24
+		exit_panel.offset_top = 24
+		_connect_android(Engine.get_singleton("LevelBattle"), exit_panel)
 	elif OS.has_feature("android"):
 		# Never present the standalone demo in place of a real battle.
 		get_tree().quit()
@@ -166,10 +213,6 @@ func _process(delta: float) -> void:
 		var response: String = bridge.pollSnapshot()
 		if not response.is_empty() and not receive_result(_decode_android(response)):
 			bridge.leave(false)
-	elapsed += delta
-	if elapsed >= 1.0:
-		elapsed = 0
-		fps.text = "%d FPS  |  %s" % [Engine.get_frames_per_second(), "Low" if quality.button_pressed else "Full"]
 
 func _build_contract_parts() -> void:
 	var mesh := hero.rig.get_child(0) as MeshInstance3D
@@ -201,6 +244,18 @@ func _apply_contract(index: int) -> void:
 func _button(parent: Container, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#191425ee") if state == "normal" else Color("#62243e")
+		style.border_width_bottom = 3
+		style.border_color = Color("#e9bd89")
+		if state == "disabled":
+			style.bg_color = Color("#1b1720cc")
+			style.border_color = Color("#514354")
+		if state == "focus":
+			style.draw_center = false
+		style.set_corner_radius_all(6)
+		button.add_theme_stylebox_override(state, style)
 	button.custom_minimum_size = Vector2(120, 58)
 	parent.add_child(button)
 	button.pressed.connect(action)
@@ -210,7 +265,11 @@ func _refresh(message: String) -> void:
 	status.text = "HP %d   |   Enemy HP %d\n%s" % [hero_hp, foe_hp, message]
 	hero.visible = active
 	foe.visible = active
-	quality.visible = not active
+	fps.visible = active
+	measure.visible = active
+	measure.disabled = busy or hero_hp <= 0 or foe_hp <= 0
+	quality.disabled = busy
+	controls.visible = active
 	equipment.visible = not active
 	effects.visible = active and remote.is_empty()
 	effect_button.visible = effects.visible
@@ -226,6 +285,11 @@ func _refresh(message: String) -> void:
 	back_button.visible = active and remote.is_empty()
 	attack_button.disabled = not active or busy or hero_hp <= 0 or foe_hp <= 0
 	guard_button.disabled = attack_button.disabled
+	for key in skills:
+		var label := "Twin Claw" if key == "heavyClaw" else "Arc Bolt"
+		var price: String = remote.get(key, "")
+		skills[key].text = label if remote.is_empty() else label + "  " + price
+		skills[key].disabled = attack_button.disabled or (not remote.is_empty() and price in ["", "Locked"])
 	reset_button.disabled = not active or busy
 	back_button.disabled = not active or busy
 	start_button.disabled = active or busy
@@ -284,17 +348,19 @@ func _counter(guarded: bool) -> void:
 func _reset() -> void:
 	if not active or busy or not remote.is_empty():
 		return
+	fps.restart(quality.button_pressed)
 	hero_hp = 100
 	foe_hp = 100
 	hero.recover()
 	foe.recover()
-	_refresh("Visual blockout")
+	_refresh("Training  /  No save")
 
 # Host entry points. Never run preview damage, reset or rewards while attached.
 func attach_battle(snapshot: Dictionary) -> bool:
 	if active or busy or not _valid_snapshot(snapshot) or snapshot.ended or snapshot.request != 0:
 		return false
 	remote = snapshot.duplicate()
+	fps.restart(quality.button_pressed)
 	buckler.hide()
 	_apply_contract(0)
 	active = true
@@ -310,6 +376,9 @@ func _valid_snapshot(data: Dictionary) -> bool:
 		return false
 	for key in ["generation", "battle", "turn", "request", "hp", "enemyHp"]:
 		if typeof(data.get(key)) != TYPE_INT or data[key] < 0:
+			return false
+	for key in skills:
+		if data.has(key) and typeof(data[key]) != TYPE_STRING:
 			return false
 	if data.ended:
 		return data.turn == 0 and data.enemyHp == 0
@@ -334,32 +403,74 @@ func receive_result(snapshot: Dictionary) -> bool:
 			return false
 	if snapshot.request != remote.request + 1 or (not snapshot.ended and snapshot.turn != remote.turn + 1):
 		return false
+	var landed: bool = not snapshot.ended and snapshot.enemyHp < foe_hp and pending_action != "guard"
 	timeout.stop()
 	remote = snapshot.duplicate()
 	hero_hp = remote.hp
 	foe_hp = remote.enemyHp
-	var guarded := pending_action == "guard"
+	var action := pending_action
 	pending_action = ""
 	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
 	# Commit the authoritative numbers before visual playback. Detaching cancels only the pose.
-	hero.settled = true
-	playback = create_tween()
-	if guarded:
-		hero.guard()
-		playback.tween_interval(0.4)
-	else:
-		playback.tween_method(hero.swing, 0.0, 1.0, 0.52)
-		playback.parallel().tween_method(func(t: float):
-			hero.position.x = -2.0 + sin(PI * t) * 2.95
-		, 0.0, 1.0, 0.52)
-	playback.tween_callback(_finish_playback)
+	_play(action, landed)
 	return true
 
-func _finish_playback() -> void:
+# Use the same visual path without dispatching game commands or consuming resources.
+func _measure() -> void:
+	if not active or busy or measure.disabled:
+		return
+	measuring = true
+	busy = true
+	fps.restart(quality.button_pressed)
+	_refresh("FX test  /  No resources used")
+	_play("magic")
+
+func _skill(action: String) -> void:
+	if not active or skills[action].disabled:
+		return
+	if not remote.is_empty():
+		_send_command(action)
+		return
+	busy = true
+	_refresh("Skill preview | HP unchanged")
+	_play(action)
+
+func _play(action: String, landed := true) -> void:
+	hero.settled = true
+	playback = create_tween()
+	var duration := 0.9 if action in ["magic", "heavyClaw"] else 0.55
+	if action == "guard":
+		hero.guard()
+	playback.tween_method(fx.sample.bind(action), 0.0, 1.0, duration)
+	playback.parallel().tween_method(func(t: float):
+		if action == "guard":
+			return
+		if landed:
+			var hit_time := 0.68 if action == "magic" else 0.32
+			foe.impact(clampf((t - hit_time) / 0.30, 0, 1), false)
+		if action == "magic":
+			hero.swing(t * 0.72)
+			return
+		hero.position.x = -2.0 + minf(1.0, sin(PI * t) * 1.5) * 2.95
+		hero.swing(fmod(t * 2, 1.0) if action == "heavyClaw" else t)
+	, 0.0, 1.0, duration)
+	playback.tween_callback(_finish_playback.bind(action))
+
+func _finish_playback(action: String) -> void:
+	fx.hide()
+	foe.rotation.x = 0
 	playback = null
 	hero.position.x = -2.0
 	hero.recover()
+	if measuring:
+		if not fps.completed():
+			_play("heavyClaw" if action == "magic" else "magic")
+			return
+		measuring = false
 	busy = false
+	if remote.is_empty():
+		_refresh("Preview complete")
+		return
 	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
 
 func detach_battle() -> void:
@@ -372,6 +483,9 @@ func detach_battle() -> void:
 	pending_action = ""
 	if playback != null:
 		playback.kill()
+		foe.rotation.x = 0
+		measuring = false
+		fx.hide()
 		playback = null
 	hero.recover()
 	hero.position.x = -2.0

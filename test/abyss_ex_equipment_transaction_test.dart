@@ -85,8 +85,27 @@ void main(){
   grant['level']=grant['level']==10?9:10;
   await File('${primary.path}.bak').writeAsString(jsonEncode(raw));
   final original=await primary.readAsString();
+  final backup=File('${primary.path}.bak'),badBackup=await backup.readAsString();
+  final beforeRestore=jsonEncode(restored.state.toJson());
+  final inventoryBefore=jsonEncode(restored.state.inventory.toJson()),crystals=restored.state.world.magicCrystals;
+  final oldGeneration=restored.restoreGeneration;
   await expectLater(restored.restoreBackup(),throwsFormatException);
-  expect(await primary.readAsString(),original);
+  expect(restored.ready,false);expect(restored.restoreGeneration,isNot(oldGeneration));
+  expect(await primary.readAsString(),original);expect(await backup.readAsString(),badBackup);
+  await expectLater(restored.dismantleWorldItem(item.id,20,expectedGeneration:restored.restoreGeneration),
+   throwsA(isA<StateError>().having((e)=>e.message,'message','Player not ready')));
+  expect(jsonEncode(restored.state.toJson()),beforeRestore);
+  expect(await primary.readAsString(),original);expect(await backup.readAsString(),badBackup);
+  await restored.initialize();
+  expect(restored.ready,true);
+  expect(jsonEncode(restored.state.inventory.toJson()),inventoryBefore);
+  expect(restored.state.inventory.equipment[item.id]!.enhancement,20);
+  expect(restored.state.inventory.equipmentSkillHistories[item.id]!.grants.map((g)=>g.toJson()),history.grants.map((g)=>g.toJson()));
+  expect(restored.state.world.gold,60);expect(restored.state.world.magicCrystals,crystals);
+  expect(restored.state.inventory.stacks,isEmpty);
+  final reloaded=await primary.readAsString();
+  await expectLater(restored.dismantleWorldItem(item.id,20,expectedGeneration:oldGeneration),throwsStateError);
+  expect(await primary.readAsString(),reloaded);
   final result=await restored.dismantleWorldItem(item.id,20,expectedGeneration:restored.restoreGeneration);
   expect(result.refundedMaterials,{iron:21,special:42});
   expect(restored.state.inventory.stacks,{iron:22,special:42});

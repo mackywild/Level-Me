@@ -274,6 +274,49 @@ void main(){
    expect(w.magicCrystals,2*unit);expect(w.shopSequence,1);expect(inv.equipment,isEmpty);
   }
  });
+ test('RV-271: R9個体の実ファイル循環・交換失敗・再起動後の全装備交換枯渇',()async{
+  final dir=await Directory.systemTemp.createTemp('approved-finite-circulation-');
+  addTearDown(()=>dir.delete(recursive:true));
+  final store=_FailStore(dir),c=make(store,()=>start);
+  addTearDown(c.dispose);await c.initialize();
+  c.state.world.gold=100;
+  c.state.world.cleared.addAll(['p01_main','p12_main']);
+  // Artificial starting stock; not a guarantee of nine R summons.
+  final definition=master.equipment.find('equipment:iron_sword')!;
+  expect(definition.rarity,EquipmentRarity.r);
+  for(var i=0;i<9;i++){c.state.inventory.addEquipment(definition.id,definition.slot,definition.rarity);}
+  await store.save(c.state);
+  final primary=File('${dir.path}/${LocalStore.fileName}');
+  for(final item in c.state.inventory.equipment.values.toList()){
+   await c.dismantleWorldItem(item.id,0,expectedGeneration:c.restoreGeneration,expectedItem:item);
+  }
+  expect(c.state.inventory.equipment,isEmpty);
+  expect(c.state.world.magicCrystals,18);expect(c.state.inventory.stacks,{'item:alloy':9});
+  final before=await primary.readAsString(),stateBefore=jsonEncode(c.state.toJson());
+  store.fail=true;
+  await expectLater(c.purchaseWorldOffer('shop:iron_sword',0,expectedGeneration:c.restoreGeneration),throwsStateError);
+  expect(await primary.readAsString(),before);expect(jsonEncode(c.state.toJson()),stateBefore);
+  store.fail=false;
+  await c.purchaseWorldOffer('shop:iron_sword',0,expectedGeneration:c.restoreGeneration);
+  expect(c.state.world.magicCrystals,2);expect(c.state.world.shopSequence,1);
+  final bought=c.state.inventory.equipment.values.single;
+  await c.dismantleWorldItem(bought.id,0,expectedGeneration:c.restoreGeneration,expectedItem:bought);
+  expect(c.state.inventory.equipment,isEmpty);expect(c.state.world.magicCrystals,4);
+  expect(c.state.world.gold,100);expect(c.state.inventory.stacks,{'item:alloy':10});
+  final reopened=make(LocalStore(directory:dir),()=>start);
+  addTearDown(reopened.dispose);await reopened.initialize();
+  expect(reopened.state.world.magicCrystals,4);expect(reopened.state.world.shopSequence,1);
+  final saved=await primary.readAsString(),published=jsonEncode(reopened.state.toJson());
+  final offers=economy.shop.offers.where((o)=>o.isEquipment).toList();
+  expect(offers.length,44);
+  for(final offer in offers){
+   await expectLater(reopened.purchaseWorldOffer(offer.id,1,expectedGeneration:reopened.restoreGeneration),throwsStateError);
+  }
+  expect(await primary.readAsString(),saved);expect(jsonEncode(reopened.state.toJson()),published);
+  expect(reopened.state.inventory.equipment,isEmpty);
+  expect(reopened.state.inventory.stacks,{'item:alloy':10});
+  expect(reopened.state.world.gold,100);expect(reopened.state.world.magicCrystals,4);
+ });
  test('RV-271: 初期能力・自然回復のみ40分間隔の仮想24時間周回',(){
   final engine=WorldEngine(seedRandom:Random(112));
   final stats=WorldStats.fromRanks(level:1,fitness:1,intelligence:1,discipline:1,creativity:1);

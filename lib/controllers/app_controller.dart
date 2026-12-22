@@ -731,8 +731,10 @@ class AppController extends ChangeNotifier {
  AppStateData _state=AppStateData.initial();
  bool _ready=false;
  Future<void> _queue=Future<void>.value();
- Future<T> _transaction<T>(Future<T> Function() action,{bool keepPublishedState=false}) {
+ Future<T> _transaction<T>(Future<T> Function() action,{bool keepPublishedState=false,bool allowNotReady=false}) {
   final result=_queue.then((_) async {
+   // Evaluate inside the queue: an earlier restore may have failed after disk commit.
+   if(!allowNotReady&&!_ready)throw StateError('Player not ready');
    final snapshot=jsonEncode(_state.toJson());
    try {return await action();} catch (_) {
     if(!keepPublishedState)_state=AppStateData.fromJson(jsonDecode(snapshot) as Map<String,dynamic>);
@@ -753,7 +755,9 @@ class AppController extends ChangeNotifier {
 
  AppStateData get state=>_state;
  bool get ready=>_ready;
- Future<void> initialize() async {
+ // Public retry uses the same queue as mutations. Restore already holds it.
+ Future<void> initialize()=>_transaction(_initialize,allowNotReady:true);
+ Future<void> _initialize() async {
   _ready=false;
   await _ensureAbyssMaster();
   await _portableBackup?.resumePendingRestore();
@@ -787,8 +791,8 @@ class AppController extends ChangeNotifier {
    _ready=false;
    notifyListeners();
    await backup.restore(raw);
-   await initialize();
-  });
+   await _initialize();
+  },allowNotReady:true);
  }
  Future<bool> hasBackup() async {
   // 起動失敗画面の確認処理で暗黙にマスターを再読込しない。
@@ -799,9 +803,13 @@ class AppController extends ChangeNotifier {
   await _ensureAbyssMaster();
   await _transaction(() async {
    _restoreGeneration++;
+   // Even a thrown restore may already have replaced the primary save.
+   // Do not reopen mutations until initialization reloads and validates disk.
+   _ready=false;
+   notifyListeners();
    await _store.restoreBackup();
-   await initialize();
-  });
+   await _initialize();
+  },allowNotReady:true);
  }
  Future<void> addQuest({required String title,required List<QuestReward> rewards,QuestCadence cadence=QuestCadence.oneTime,List<String> reviewQuestionIds=const []}) => _transaction(() async {
   if(title.trim().isEmpty||rewards.isEmpty||rewards.any((r)=>r.exp<=0))throw ArgumentError('Invalid quest');
@@ -843,7 +851,7 @@ class AppController extends ChangeNotifier {
   if(newDay)_recoverForNewDay();
   final changed=worldEngine.refresh(_state.world,worldStats,_nowMs,naturalRecovery:_naturalRecoveryFor(_state));
   if(newDay||changed)await _persist();
- });
+ },allowNotReady:true);
  Future<void> completeQuest(Quest quest, {int? activeSeconds, List<String> reviewIds = const [], String? sessionId}) => _transaction(() async {
   if(sessionId!=null&&_state.sessionHistory.any((h)=>h['sessionId']==sessionId))return;
   if(activeSeconds!=null && activeSeconds<60)throw ArgumentError('Minimum session duration is 60 seconds');
@@ -1005,7 +1013,10 @@ class AppController extends ChangeNotifier {
  });
  void _markTodayActive(){final key=_dateKey(DateTime.now());if(!_state.activeDates.contains(key))_state.activeDates.add(key);}
  String _dateKey(DateTime d)=>'${d.year.toString().padLeft(4,'0')}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')}';
- Future<void> _persist() async{await _store.save(_state);notifyListeners();}
+ Future<void> _persist() async{
+  if(!_ready)throw StateError('Player not ready');
+  await _store.save(_state);notifyListeners();
+ }
 }
 
 class BattleResult {

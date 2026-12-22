@@ -102,3 +102,12 @@ func add_buckler() -> BoneAttachment3D:
 	plate.rotation.z = PI / 2
 	attachment.hide()
 	return attachment
+
+# Raise both gauntlets, then drive them down together.
+func hammer(t: float) -> void:
+	var lift := smoothstep(0, 0.31, t) - smoothstep(0.33, 0.52, t)
+	var slam := smoothstep(0.34, 0.5, t) - smoothstep(0.61, 1, t)
+	_bend("Spine", -0.08 + lift * 0.25 - slam * 0.53)
+	for side in ["Left", "Right"]:
+		_bend(side + "Arm", 0.2 + 2.3 * lift + 0.75 * slam)
+		_bend(side + "Fore", 0.45 + lift * 0.45 - slam * 0.28)

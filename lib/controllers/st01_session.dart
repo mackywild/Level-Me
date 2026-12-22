@@ -1,9 +1,11 @@
 import '../world/world_engine.dart';
 import 'app_controller.dart';
 
-/// One ST01 view attachment. A reconnect gets a fresh session and snapshot.
+/// One main encounter view attachment. A reconnect gets a fresh session and snapshot.
 /// The host serializes these maps with integer-preserving platform channels.
 class St01Session {
+  static const encounters = {'p01_main', 'p02_main', 'p03_main'};
+  final String _encounter;
   final AppController _app;
   final String _session;
   final int _generation;
@@ -12,15 +14,15 @@ class St01Session {
   bool _pending = false;
   bool _closed = false;
 
-  St01Session._(this._app, this._session, this._generation, this._battle);
+  St01Session._(this._app, this._session, this._generation, this._battle, this._encounter);
 
   factory St01Session.attach(AppController app, String session) {
     final battle = app.state.world.battle;
     if (!app.ready || session.isEmpty || battle == null ||
-        battle.encounterId != 'p01_main') {
-      throw StateError('Expected an active ST01 battle');
+        !encounters.contains(battle.encounterId)) {
+      throw StateError('Expected a supported main battle');
     }
-    return St01Session._(app, session, app.restoreGeneration, battle.id);
+    return St01Session._(app, session, app.restoreGeneration, battle.id, battle.encounterId);
   }
 
   void close() => _closed = true;
@@ -29,7 +31,7 @@ class St01Session {
     final world = _app.state.world;
     final battle = world.battle;
     if (_closed || !_app.ready || _app.restoreGeneration != _generation ||
-        (battle != null && battle.id != _battle)) {
+        (battle != null && (battle.id != _battle || battle.encounterId != _encounter))) {
       throw StateError('Detached ST01 session');
     }
     String cost(WorldCommand command, String resource) {
@@ -42,6 +44,7 @@ class St01Session {
     return {
       'heavyClaw': cost(WorldCommand.heavyClaw, 'PHY'),
       'magic': cost(WorldCommand.magic, 'MAG'),
+      'encounter': _encounter,
       'session': _session,
       'generation': _generation,
       'battle': _battle,

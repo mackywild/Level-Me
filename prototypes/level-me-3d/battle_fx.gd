@@ -110,6 +110,12 @@ func impact_time(action: String, t: float) -> float:
 		return 0.68
 	return 0.32
 
+func reset_pose() -> void:
+	hide()
+	orb.position = Vector3.ZERO
+	for ring in ribbons:
+		ring.position = Vector3.ZERO
+
 func sample(t: float, action: String) -> void:
 	var magic := action == "magic"
 	var guard := action == "guard"
@@ -160,12 +166,8 @@ func enemy(t: float, attacker_x: float, guarded: bool) -> void:
 	var tint := Color("#c181ff")
 	var hit := smoothstep(0.34, 0.5, t)
 	position = Vector3(lerpf(attacker_x - 0.36, -1.72, hit), 1.2, 0)
-	visible = t > 0 and t < 0.98
-	orb.visible = false
-	tail.visible = false
+	_boss_hit(t, guarded, tint)
 	shield.visible = guarded and t > 0.32 and t < 0.86
-	shield.scale = Vector3.ONE
-	shield.material_override.albedo_color = Color("#ffd187", 0.36)
 	for i in ribbons.size():
 		var band := ribbons[i]
 		band.visible = i < (1 if low else 3) and t < 0.51
@@ -180,7 +182,49 @@ func enemy(t: float, attacker_x: float, guarded: bool) -> void:
 		blade.rotation = Vector3(0, -0.54, 0.84 if i == 0 else -0.84)
 		blade.scale = Vector3.ONE * (0.3 + arc)
 		blade.material_override.albedo_color = Color(tint, arc)
+	flash.light_energy = 4.0 * arc
+
+func _boss_hit(t: float, guarded: bool, tint: Color) -> void:
+	visible = t > 0 and t < 0.98
+	orb.visible = false
+	tail.visible = false
+	shield.visible = guarded and t >= 0.5 and t < 0.84
+	shield.scale = Vector3.ONE
+	shield.material_override.albedo_color = Color("#ffd187", 0.36)
 	flash.visible = not low
 	flash.light_color = tint
-	flash.light_energy = 4.0 * arc
+	flash.light_energy = 4 * sin(PI * t)
 	_sparks((t - 0.5) / 0.46, Color("#ffd187") if guarded else tint)
+
+func shockwave(t: float, attacker_x: float, guarded: bool) -> void:
+	var tint := Color("#ff6522")
+	_boss_hit(t, guarded, tint)
+	position = Vector3(lerpf(attacker_x, -1.72, smoothstep(0.34, 0.5, t)), 1.0, 0)
+	for cut in cuts:
+		cut.hide()
+	orb.visible = t < 0.5
+	orb.position.y = 1.05 * sin(PI * t * 2)
+	for i in ribbons.size():
+		var ring := ribbons[i]
+		var phase := (t - 0.45 - i * 0.055) / 0.4
+		ring.visible = phase > 0 and phase < 1 and i < (2 if low else 4)
+		if ring.visible:
+			ring.position.y = -0.92 + 0.16 * i
+			ring.rotation = Vector3.ZERO
+			ring.scale = Vector3.ONE * (0.28 + 1.9 * phase)
+			ring.material_override.albedo_color = Color(tint, 1 - phase)
+
+func moon_blades(t: float, guarded: bool) -> void:
+	var tint := Color("#65daff")
+	_boss_hit(t, guarded, tint)
+	position = Vector3(lerpf(1.52, -1.72, smoothstep(0.22, 0.5, t)), 1.15, 0)
+	for ring in ribbons:
+		ring.hide()
+	for i in cuts.size():
+		var blade := cuts[i]
+		var side := 1 if i == 0 else -1
+		blade.visible = t < 0.74
+		blade.position = Vector3(0, side * (0.18 + 0.28 * sin(t * TAU)), 0.22)
+		blade.rotation = Vector3(0, -0.54, side * (t * 5.0 - 1.6))
+		blade.scale = Vector3.ONE * (0.28 + smoothstep(0, 0.32, t))
+		blade.material_override.albedo_color = Color(tint, 1 - smoothstep(0.5, 0.74, t))

@@ -10,6 +10,15 @@ class St01Channel {
   St01Channel(this._app);
 
   static const enabled = bool.fromEnvironment("ST01_HOST", defaultValue: true);
+  static const uePreview = bool.fromEnvironment('UE_PREVIEW');
+
+  static Future<void> openStudy(String encounter) {
+    if (!St01Session.encounters.contains(encounter)) {
+      throw ArgumentError.value(encounter, 'encounter');
+    }
+    return channel.invokeMethod<void>('ueStudy', encounter);
+  }
+
   static const channel = MethodChannel('com.mackywild.level_me/st01');
   final AppController _app;
   St01Session? _view;

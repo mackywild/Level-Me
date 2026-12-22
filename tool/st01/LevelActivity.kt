@@ -17,7 +17,26 @@ class LevelActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "com.mackywild.level_me/st01")
         channel.setMethodCallHandler { call, result ->
-            if (call.method != "open") result.notImplemented()
+            if (call.method == "ueStudy") {
+                val stage = when (call.arguments) {
+                    "p01_main" -> 1
+                    "p02_main" -> 2
+                    "p03_main" -> 3
+                    else -> 0
+                }
+                if (stage == 0 || launch != null) {
+                    result.error("unavailable", null, null)
+                } else try {
+                    startActivity(Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setPackage("com.mackywild.levelmeue")
+                        .putExtra("level_me_stage", stage)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    result.success(null)
+                } catch (_: RuntimeException) {
+                    result.error("unavailable", null, null)
+                }
+            } else if (call.method != "open") result.notImplemented()
             else if (launch != null) result.error("busy", null, null)
             else {
                 launch = result

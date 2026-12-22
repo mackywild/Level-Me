@@ -107,6 +107,18 @@ class _WorldScreenState extends State<WorldScreen>{
         }
        }),
       ),
+     if (St01Channel.uePreview && Platform.isAndroid && b != null &&
+         St01Session.encounters.contains(b.encounterId))
+      OutlinedButton(
+       onPressed: busy ? null : () => run(() async {
+        try {
+         await St01Channel.openStudy(b.encounterId);
+        } catch (_) {
+         throw StateError('UE5確認用アプリを起動できません。インストールを確認してください。');
+        }
+       }),
+       child: const Text('UE5演出を確認（進行なし）'),
+      ),
      const Text('序章 — 紅き覚醒',style:TextStyle(color:Color(0xffd8aab7))),
      const SizedBox(height:12),
      Text('寿命  ${w.lifespan} 日',style:const TextStyle(fontSize:19,color:gold,fontWeight:FontWeight.bold)),

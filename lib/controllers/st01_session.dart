@@ -32,7 +32,16 @@ class St01Session {
         (battle != null && battle.id != _battle)) {
       throw StateError('Detached ST01 session');
     }
+    String cost(WorldCommand command, String resource) {
+      if (battle == null || _app.worldCommandUnavailable(command) != null) {
+        return 'Locked';
+      }
+      return '$resource ${_app.worldEngine.energyCost(world, command)}';
+    }
+
     return {
+      'heavyClaw': cost(WorldCommand.heavyClaw, 'PHY'),
+      'magic': cost(WorldCommand.magic, 'MAG'),
       'session': _session,
       'generation': _generation,
       'battle': _battle,
@@ -57,6 +66,8 @@ class St01Session {
     final command = switch (input['command']) {
       'claw' => WorldCommand.claw,
       'guard' => WorldCommand.guard,
+      'heavyClaw' => WorldCommand.heavyClaw,
+      'magic' => WorldCommand.magic,
       _ => throw ArgumentError('Unsupported ST01 command'),
     };
     _pending = true;

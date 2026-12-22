@@ -29,6 +29,14 @@ func _run() -> void:
 	var scene: Node = load("res://arena.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	scene.fps.restart(false)
+	for i in 1501:
+		scene.fps.sample(1 + i * 20000)
+	if not _require(scene.fps.text.contains("50.0 FPS avg") and scene.fps.text.contains("p95 20.0 ms"), "30 second timing window"):
+		return
+	scene.fps.sample(32000000)
+	if not _require(scene.fps.samples.size() == 1500, "Stop sampling after the window"):
+		return
 	var stage := scene.get_node_or_null("ST01") as Node3D
 	if not _require(stage != null and stage.is_visible_in_tree(), "ST01 stage loaded"):
 		return
@@ -77,6 +85,13 @@ func _run() -> void:
 		return
 	if not _require(scene.buckler.is_visible_in_tree(), "Preview equipment attached"):
 		return
+	for key in ["heavyClaw", "magic"]:
+		scene._skill(key)
+		if not _require(scene.busy and scene.playback != null, "Skill starts"):
+			return
+		await scene.playback.finished
+		if not _require(not scene.fx.visible and scene.hero_hp == 100 and scene.foe_hp == 100, "Skill preview cleans up"):
+			return
 	for mode in range(3):
 		scene.effects.select(mode)
 		await scene._preview_time()
@@ -157,14 +172,28 @@ func _run() -> void:
 	var host := AndroidStub.new()
 	var wire := {"session":"mobile", "generation":"0", "battle":"9007199254740993",
 		"turn":"1", "request":"0", "hp":"17", "enemyHp":"10", "ended":false}
+	wire.magic = "MAG 6"
+	wire.heavyClaw = "Locked"
 	host.snapshot = JSON.stringify(wire)
 	var panel := VBoxContainer.new()
 	scene.add_child(panel)
 	scene._connect_android(host, panel)
 	if not _require(scene.active and scene.remote.battle == 9007199254740993, "Android 64-bit battle ID"):
 		return
+	scene._measure()
 	scene._attack()
-	if not _require(host.turn.contains("9007199254740993") and scene.foe_hp == 10, "Forward exact ID, wait for host"):
+	if not _require(host.turn.is_empty() and scene.measuring and scene.busy, "Benchmark isolates live commands"):
+		return
+	scene.fps.sample(1)
+	scene.fps.sample(30000001)
+	await scene.playback.finished
+	if not _require(not scene.busy and not scene.measuring and host.turn.is_empty() and scene.foe_hp == 10, "Benchmark leaves host intact"):
+		return
+	scene._skill("heavyClaw")
+	if not _require(host.turn.is_empty() and scene.skills.heavyClaw.disabled, "Reject unavailable skill"):
+		return
+	scene._skill("magic")
+	if not _require(host.turn.contains("magic") and host.turn.contains("9007199254740993") and scene.foe_hp == 10, "Forward exact ID, wait for host"):
 		return
 	host.snapshot = JSON.stringify(wire.merged({"turn":"2","request":"1","enemyHp":"8"}, true))
 	await process_frame

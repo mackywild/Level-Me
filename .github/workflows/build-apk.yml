@@ -45,6 +45,10 @@ jobs:
         run: python3 -m unittest discover -s tool -p "test_audit_fe_syllabus.py"
       - name: Test FE answer position balancing
         run: python3 -m unittest discover -s tool -p "test_rebalance_fe_answer_positions.py"
+      - name: Audit Abyss publication hold
+        run: |
+          python3 tool/audit_abyss_release.py
+          python3 -m unittest discover -s tool -p 'test_audit_abyss_release.py'
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release

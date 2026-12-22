@@ -2,8 +2,10 @@
   "FileVersion": 3,
   "EngineAssociation": "5.5",
   "Category": "Games",
-  "Description": "LEVEL ME | ST01 combat study",
+  "Description": "LEVEL ME | ST01-03 combat study",
+  "Modules": [{"Name":"LevelMe","Type":"Runtime","LoadingPhase":"Default"}],
   "Plugins": [
+    { "Name": "Niagara", "Enabled": true },
     { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] }
   ]

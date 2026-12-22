@@ -6,7 +6,7 @@ import unreal as ue
 
 ROOT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 DEST = "/Game/ST01"
-MAP = DEST + "/Sanctum"
+MAPS = [("Sanctum", "trial"), ("CrimsonEyes", "baldo"), ("NightPredator", "gilbert")]
 assets = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 levels = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
 actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
@@ -49,18 +49,32 @@ def fighter(label, files, side, stage_yaw):
 def build():
     sources = ROOT / "Saved/Source"
     arena = ROOT.parent / "level-me-3d/st01.glb"
-    for path in (arena, sources / "hero.glb", sources / "trial.glb"):
-        if not path.is_file():
-            raise FileNotFoundError(path)
     if assets.does_directory_exist(DEST):
         raise RuntimeError("Existing ST01 content. Use a fresh checkout to regenerate.")
-    stage, = load_assets(arena, ue.StaticMesh)
     hero = load_assets(sources / "hero.glb", ue.SkeletalMesh, ue.AnimSequence)
-    enemy = load_assets(sources / "trial.glb", ue.SkeletalMesh, ue.AnimSequence)
-    if not levels.new_level(MAP):
-        raise RuntimeError("Could not create ST01 map")
-    floor = spawn(ue.StaticMeshActor, "Sanctuary", V(), ue.Rotator())
-    floor.get_component_by_class(ue.StaticMeshComponent).set_static_mesh(stage)
+    yaw = None
+    for index, (level, boss) in enumerate(MAPS, 1):
+        path = arena if index == 1 else sources / f"st0{index}.glb"
+        stage, = load_assets(path, ue.StaticMesh)
+        enemy = load_assets(sources / f"{boss}.glb", ue.SkeletalMesh, ue.AnimSequence)
+        if not levels.new_level(DEST + "/" + level):
+            raise RuntimeError(f"Could not create {level}")
+        floor = spawn(ue.StaticMeshActor, level, V(), ue.Rotator())
+        floor.get_component_by_class(ue.StaticMeshComponent).set_static_mesh(stage)
+        if yaw is None:
+            yaw = stage_rotation(floor)
+        floor.set_actor_rotation(ue.Rotator(yaw=yaw), False)
+        if floor.get_actor_bounds(False)[0].x < 0:
+            raise RuntimeError("Unexpected handedness after import")
+        fighter("HERO-001", hero, -1, yaw)
+        fighter(boss.title(), enemy, 1, yaw)
+        lighting()
+        if not levels.save_current_level():
+            raise RuntimeError(f"Could not save {level}")
+    ue.log("LEVEL_ME_LEVELS_SAVED")
+
+
+def stage_rotation(floor):
     # ST01 is asymmetric. Align the long axis with UE +Y, using the offset
     # of the bounds centre to distinguish the two ends of the nave.
     center, extent = floor.get_actor_bounds(False)
@@ -70,11 +84,10 @@ def build():
         yaw = 90 if center.x > 0 else -90
     else:
         yaw = 0 if center.y > 0 else 180
-    floor.set_actor_rotation(ue.Rotator(yaw=yaw), False)
-    if floor.get_actor_bounds(False)[0].x < 0:
-        raise RuntimeError("Unexpected handedness after import")
-    fighter("HERO-001", hero, -1, yaw)
-    fighter("Trial Guardian", enemy, 1, yaw)
+    return yaw
+
+
+def lighting():
     target = V(0, 0, 100)
     eye = V(-685, -410, 275)
     camera = spawn(ue.CameraActor, "Battle camera", eye,
@@ -93,9 +106,6 @@ def build():
         component.set_light_color(ue.LinearColor(*color, 1.0), False)
         component.set_intensity(energy)
         component.set_cast_shadows(label == "Key")
-    if not levels.save_current_level():
-        raise RuntimeError("Level save failed")
-    ue.log("LEVEL_ME_ST01_SAVED")
 
 
 build()

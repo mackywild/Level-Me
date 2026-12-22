@@ -9,6 +9,23 @@ import 'package:level_me/services/st01_channel.dart';
 import 'package:level_me/world/world_catalog.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('UE study passes only a supported encounter ID', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(St01Channel.channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(St01Channel.channel, null));
+    for (final id in St01Session.encounters) {
+      await St01Channel.openStudy(id);
+    }
+    expect(() => St01Channel.openStudy('p02_hunt'), throwsArgumentError);
+    expect(calls.map((c) => c.arguments), ['p01_main', 'p02_main', 'p03_main']);
+    expect(calls.every((c) => c.method == 'ueStudy'), isTrue);
+  });
+
   test('A cleared battle object does not imply victory', () async {
     WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
     final dir = await Directory.systemTemp.createTemp('defeat-');

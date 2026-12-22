@@ -1,8 +1,9 @@
-"""Bake a matched four-second attack and counter into two self-contained GLBs."""
+"""Bake paired attacks and counters into the four fighter GLBs."""
 from pathlib import Path
 from math import sin, pi
 
 import bpy
+import runpy
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT.parent / "level-me-3d"
@@ -15,7 +16,8 @@ def ramp(t, start, end):
     return x * x * (3 - 2 * x)
 
 
-def animate(rig, enemy):
+def animate(rig, name):
+    enemy = name != "hero"
     scene = bpy.context.scene
     scene.frame_start, scene.frame_end = 1, 121
     scene.render.fps = 30
@@ -24,7 +26,7 @@ def animate(rig, enemy):
         t = (frame - 1) / 30
         a = t - (2 if enemy else 0)
         h = t - (0 if enemy else 2)
-        step = ramp(a, .53, .97) - ramp(a, 1.24, 1.85)
+        step = 0 if name == "gilbert" else ramp(a, .53, .97) - ramp(a, 1.24, 1.85)
         wind = ramp(a, .18, .57) - ramp(a, .57, .94)
         swing = ramp(a, .65, 1) - ramp(a, 1.14, 1.68)
         recoil = ramp(h, 1, 1.13) - ramp(h, 1.13, 1.67)
@@ -44,19 +46,28 @@ def animate(rig, enemy):
             "LeftLeg": (.48 * step, 0),
             "LeftShin": (-.44 * step, 0),
         }
-        for name, (bend, twist) in angles.items():
-            bone = bones[name]
+        if name == "baldo":
+            angles["Spine"] = (-.09 + .31*wind - .51*swing + .32*recoil, 0)
+            for side in ["Right", "Left"]:
+                angles[side+"Arm"] = (.22 + 2.3*wind + .85*swing, 0)
+        if name == "gilbert":
+            angles["LeftArm"] = (.35 + swing * 1.28, -.33 * turn)
+        for joint, (bend, twist) in angles.items():
+            bone = bones[joint]
             bone.rotation_mode = "XYZ"
             bone.rotation_euler = (bend, 0, twist)
             bone.keyframe_insert("rotation_euler", frame=frame)
     rig.animation_data.action.name = "Counter" if enemy else "Lunge"
 
 
-for name in ("hero", "trial"):
+for name in ("hero", "trial", "baldo", "gilbert"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(SOURCE / (name + ".glb")), bone_heuristic="BLENDER")
     rig, = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
-    animate(rig, name == "trial")
+    if name == "hero":
+        body, = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.find_armature() == rig]
+        runpy.run_path(str(ROOT / "Tools/hero.py"))["refine"](body)
+    animate(rig, name)
     bpy.ops.export_scene.gltf(filepath=str(OUT / (name + ".glb")), export_format="GLB",
                               export_animation_mode="ACTIVE_ACTIONS", export_force_sampling=True)
 print("ST01_BAKE_OK")

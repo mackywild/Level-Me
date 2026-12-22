@@ -2,7 +2,7 @@
 
 Godot 4.5.1 Compatibility preview, independent from production saves. Standalone combat uses fixed preview HP and damage. It cannot grant rewards or write saves.
 
-Open project.godot and run (F5). Select ST01 and Start preview; Attack / Guard / Reset / Stage select. ST02/03 are placeholders for unmade assets, not actual progression gates. No rewards or persistence.
+Open project.godot and run (F5). Select ST01, ST02 or ST03 and Start preview. Use Attack, Guard, Reset or Stage select. No rewards or persistence.
 
 ```sh
 godot --headless --path prototypes/level-me-3d --editor --import --quit
@@ -46,3 +46,10 @@ godot --path prototypes/level-me-3d --resolution 960x540 --script "$PWD/tool/st0
 [Ruined sanctuary](../../docs/images/st01-sanctuary.png) · [Second claw strike](../../docs/images/st01-claw.png)
 
 Godot 4.5.1 desktop captures with simulated Android battle data. The hero wears a torn mantle and layered right gauntlet. The trial guardian has a horned helm and glowing visor. Twin Claw uses two timed cuts, Arc Bolt trails light until impact, and Guard projects a hexagonal shield. The same effect nodes are reused across turns. Low power reduces the spark count from 20 to 8 and disables the flash light.
+
+### Additional standalone stages
+
+- [ST02 Crimson Eyes](../../docs/images/st02-counter.png) places a caged ring under a red eye.
+- [ST03 Night Predator](../../docs/images/st03-rooftop.png) overlooks a moonlit skyline.
+
+Both use the trial guardian as a stand-in. The scenery is generated on first selection and reused. In standalone mode, Guard previews the violet counter and gold block sparks. In Android ST01 the counter plays only on a net drop in hero HP in the accepted result. The current snapshot cannot distinguish a fully absorbed hit from no hit, or other sources of HP loss. No extra turn or damage is submitted.

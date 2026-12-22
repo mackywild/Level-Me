@@ -46,7 +46,7 @@ func _run() -> void:
 	var floor_mesh := meshes[0] as MeshInstance3D
 	if not _require(floor_mesh.mesh != null and floor_mesh.mesh.get_surface_count() > 0 and floor_mesh.is_visible_in_tree(), "ST01 visible geometry"):
 		return
-	if not _require(not scene.active and not scene.hero.visible and scene.stage_select.is_item_disabled(1) and scene.stage_select.is_item_disabled(2), "Initial stage selection / locked assets"):
+	if not _require(not scene.active and not scene.hero.visible and scene.stage_select.item_count == 3, "Initial stage selection"):
 		return
 	for fighter in [scene.hero, scene.foe]:
 		var skin := fighter.rig.get_child(0) as MeshInstance3D
@@ -89,10 +89,20 @@ func _run() -> void:
 	scene._apply_contract(4)
 	if not _require(scene.eye_material.albedo_color == scene.NORMAL_EYE, "Invalid preview indices ignored"):
 		return
-	scene.stage_select.select(1)
-	scene._start_stage()
-	if not _require(not scene.active, "Unmade ST02 must not start"):
-		return
+	for index in [1, 2, 1]:
+		scene.stage_select.select(index)
+		scene._start_stage()
+		var selected = scene.stages[index]
+		await process_frame
+		await process_frame
+		if not _require(root.get_visible_rect().encloses(scene.controls.get_global_rect()), "Controls stay on screen after stage switch"):
+			return
+		if not _require(scene.active and selected.visible and selected.get_child_count() > 4 and not stage.visible, "Preview stage geometry"):
+			return
+		for other in scene.stages:
+			if other != null and not _require(other.visible == (other == selected), "Exclusive stage visibility"):
+				return
+		scene._back_to_stages()
 	scene.equipment.button_pressed = true
 	scene.stage_select.select(0)
 	scene._start_stage()
@@ -138,7 +148,7 @@ func _run() -> void:
 	scene._back_to_stages()
 	if not _require(scene.active and scene.busy and scene.hero_hp == 4 and scene.hero.settled, "Commands locked during guard"):
 		return
-	await create_timer(0.8).timeout
+	await scene.playback.finished
 	if not _require(scene.hero_hp == 0 and scene.foe_hp == 100 and scene.attack_button.disabled and scene.hero.rotation.x > 1.5, "Defeat pose and command lock"):
 		return
 	scene._reset()
@@ -148,7 +158,9 @@ func _run() -> void:
 	var initial := {"session":"a", "generation":0, "battle":1, "turn":1, "hp":17, "enemyHp":10, "request":0, "ended":false}
 	var sent: Array[Dictionary] = []
 	scene.command_requested.connect(func(input: Dictionary): sent.append(input))
-	if not _require(scene.attach_battle(initial), "Host attach"):
+	scene.stage_select.select(2)
+	scene._show_stage(2)
+	if not _require(scene.attach_battle(initial) and stage.visible and not scene.stages[2].visible, "Host attach"):
 		return
 	scene._attack()
 	scene._guard()
@@ -179,6 +191,18 @@ func _run() -> void:
 		return
 	var resumed := result.merged({"session":"b", "request":0}, true)
 	if not _require(scene.attach_battle(resumed) and not scene.busy, "Reconnect from committed snapshot"):
+		return
+	scene._guard()
+	var hit := resumed.merged({"turn":3, "request":1, "hp":16}, true)
+	if not _require(scene.receive_result(hit), "Accept host counter"):
+		return
+	scene.playback.custom_step(0.55 + 0.82 * 0.58)
+	if not _require(scene.busy and scene.foe.position.x < 0 and scene.fx.shield.visible and scene.fx.burst.visible and scene.hero_hp == 16, "Guard counter uses committed HP"):
+		return
+	scene.detach_battle()
+	if not _require(not scene.fx.visible and scene.foe.position.x == 2.0 and not scene.foe.settled and scene.hero.rotation.z == 0, "Interrupt counter cleanly"):
+		return
+	if not _require(scene.attach_battle(resumed), "Reattach after interruption"):
 		return
 	scene._guard()
 	var ended := resumed.merged({"ended":true, "turn":0, "request":1, "enemyHp":0}, true)

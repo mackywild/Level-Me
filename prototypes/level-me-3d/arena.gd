@@ -28,6 +28,9 @@ var skills := {}
 var controls := VBoxContainer.new()
 var measure: Button
 var measuring := false
+var title := Label.new()
+var env := Environment.new()
+var stages: Array[Node3D] = [null, null, null]
 var stage_select: OptionButton
 var start_button: Button
 var back_button: Button
@@ -39,7 +42,6 @@ const NORMAL_EYE = Color("#594438")
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
-	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#241c33")
 	env.fog_enabled = true
@@ -68,6 +70,7 @@ func _ready() -> void:
 	var stage := preload("res://st01.glb").instantiate()
 	stage.name = "ST01"
 	add_child(stage)
+	stages[0] = stage
 	add_child(hero)
 	add_child(foe)
 	hero.setup(preload("res://hero.glb"), -1)
@@ -92,11 +95,14 @@ func _ready() -> void:
 	add_child(timeout)
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	ui.add_child(controls)
-	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	controls.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	controls.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	controls.offset_bottom = -20
+	var footer := CenterContainer.new()
+	ui.add_child(footer)
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	footer.offset_bottom = -20
+	footer.offset_top = -20
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(controls)
 	var margin := PanelContainer.new()
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color("#100f1ed9")
@@ -109,17 +115,15 @@ func _ready() -> void:
 	var panel := VBoxContainer.new()
 	panel.custom_minimum_size = Vector2(400, 0)
 	margin.add_child(panel)
-	var title := Label.new()
 	title.text = "ST01   /   BLOOD CONTRACT"
 	title.add_theme_font_size_override("font_size", 18)
 	title.modulate = Color("#ffd792")
 	panel.add_child(title)
 	stage_select = OptionButton.new()
-	stage_select.add_item("ST01 | Blood Contract (preview)", 1)
-	stage_select.add_item("ST02 | Locked - asset pending", 2)
-	stage_select.add_item("ST03 | Locked - asset pending", 3)
-	stage_select.set_item_disabled(1, true)
-	stage_select.set_item_disabled(2, true)
+	stage_select.add_item("ST01 | Blood Contract", 1)
+	stage_select.add_item("ST02 | Crimson Eyes", 2)
+	stage_select.add_item("ST03 | Night Predator", 3)
+	stage_select.item_selected.connect(_show_stage)
 	stage_select.select(0)
 	panel.add_child(stage_select)
 	contract_select = OptionButton.new()
@@ -170,7 +174,7 @@ func _ready() -> void:
 		effects.add_item(label)
 	previews.add_child(effects)
 	effect_button = _button(previews, "Preview FX", _preview_time)
-	_refresh("Select ST01 - visual preview only")
+	_refresh("Select stage - visual preview only")
 
 	if Engine.has_singleton("LevelBattle"):
 		var exit_panel := VBoxContainer.new()
@@ -294,9 +298,26 @@ func _refresh(message: String) -> void:
 	back_button.disabled = not active or busy
 	start_button.disabled = active or busy
 
-func _start_stage() -> void:
-	if active or busy or stage_select.get_selected_id() != 1:
+func _show_stage(index: int) -> void:
+	if active or busy or index < 0 or index >= stage_select.item_count:
 		return
+	if stages[index] == null:
+		var arena := preload("res://battlefield.gd").new()
+		arena.name = "ST%02d" % (index + 1)
+		arena.build(index == 2)
+		add_child(arena)
+		stages[index] = arena
+	for stage in stages:
+		if stage != null:
+			stage.visible = stage == stages[index]
+	title.text = stage_select.get_item_text(index).to_upper()
+	env.background_color = [Color("#241c33"), Color("#210e16"), Color("#101933")][index]
+	env.fog_light_color = Color("#251e34") if index == 0 else env.background_color
+
+func _start_stage() -> void:
+	if active or busy or stage_select.selected < 0:
+		return
+	_show_stage(stage_select.selected)
 	_apply_contract(contract_select.selected)
 	active = true
 	_reset()
@@ -305,7 +326,7 @@ func _back_to_stages() -> void:
 	if not active or busy or not remote.is_empty():
 		return
 	active = false
-	_refresh("Select ST01 - visual preview only")
+	_refresh("Select stage - visual preview only")
 
 func _attack() -> void:
 	if not active or busy or hero_hp <= 0 or foe_hp <= 0:
@@ -315,7 +336,7 @@ func _attack() -> void:
 		return
 	busy = true
 	_refresh("Attack animation")
-	await hero.strike(foe, false)
+	await hero.strike(foe)
 	foe_hp = maxi(0, foe_hp - 25)
 	if foe_hp == 0:
 		foe.finish(false)
@@ -339,7 +360,11 @@ func _guard() -> void:
 	_refresh("Preview defeat" if hero_hp == 0 else "Guard complete")
 
 func _counter(guarded: bool) -> void:
-	await foe.strike(hero, guarded)
+	playback = create_tween()
+	_queue_counter(guarded)
+	await playback.finished
+	playback = null
+	_restore_pose()
 	hero_hp = maxi(0, hero_hp - (4 if guarded else 12))
 	if hero_hp == 0:
 		hero.finish(false)
@@ -359,6 +384,8 @@ func _reset() -> void:
 func attach_battle(snapshot: Dictionary) -> bool:
 	if active or busy or not _valid_snapshot(snapshot) or snapshot.ended or snapshot.request != 0:
 		return false
+	stage_select.select(0)
+	_show_stage(0)
 	remote = snapshot.duplicate()
 	fps.restart(quality.button_pressed)
 	buckler.hide()
@@ -403,6 +430,7 @@ func receive_result(snapshot: Dictionary) -> bool:
 			return false
 	if snapshot.request != remote.request + 1 or (not snapshot.ended and snapshot.turn != remote.turn + 1):
 		return false
+	var counter: bool = snapshot.hp < hero_hp
 	var landed: bool = not snapshot.ended and snapshot.enemyHp < foe_hp and pending_action != "guard"
 	timeout.stop()
 	remote = snapshot.duplicate()
@@ -412,7 +440,7 @@ func receive_result(snapshot: Dictionary) -> bool:
 	pending_action = ""
 	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
 	# Commit the authoritative numbers before visual playback. Detaching cancels only the pose.
-	_play(action, landed)
+	_play(action, landed, counter)
 	return true
 
 # Use the same visual path without dispatching game commands or consuming resources.
@@ -435,7 +463,7 @@ func _skill(action: String) -> void:
 	_refresh("Skill preview | HP unchanged")
 	_play(action)
 
-func _play(action: String, landed := true) -> void:
+func _play(action: String, landed := true, counter := false) -> void:
 	hero.settled = true
 	playback = create_tween()
 	var duration := 0.9 if action in ["magic", "heavyClaw"] else 0.55
@@ -448,20 +476,42 @@ func _play(action: String, landed := true) -> void:
 		if landed:
 			var hit_time := fx.impact_time(action, t)
 			foe.impact(clampf((t - hit_time) / 0.30, 0, 1), false)
-		if action == "magic":
-			hero.swing(t * 0.72)
-			return
-		hero.position.x = -2.0 + minf(1.0, sin(PI * t) * 1.5) * 2.95
-		hero.swing(fmod(t * 2, 1.0) if action == "heavyClaw" else t)
+		var double := action == "heavyClaw"
+		if action != "magic":
+			var advance := smoothstep(0.06, fx.impact_time(action, 0), t)
+			var retreat := smoothstep(0.72 if double else 0.56, 1.0, t)
+			hero.position.x = -2.0 + (advance - retreat) * 2.95
+		# Each swing peaks halfway through its pose, at the effect's impact.
+		var start := 0.5 if double and t >= 0.5 else 0.0
+		var end := 0.5 if double and t < 0.5 else 1.0
+		var peak := 0.22 if action == "magic" else fx.impact_time(action, end)
+		hero.swing(remap(t, start, peak, 0, 0.5) if t < peak else remap(t, peak, end, 0.5, 1))
 	, 0.0, 1.0, duration)
+	if counter:
+		_queue_counter(action == "guard")
 	playback.tween_callback(_finish_playback.bind(action))
 
-func _finish_playback(action: String) -> void:
+func _queue_counter(guarded: bool) -> void:
+	playback.tween_method(_enemy_attack.bind(guarded), 0.0, 1.0, 0.82)
+
+func _enemy_attack(t: float, guarded: bool) -> void:
+	hero.position.x = -2.0
+	foe.settled = true
+	foe.position.x = 2.0 - 2.95 * foe.step_weight(t)
+	foe.swing(t)
+	fx.enemy(t, foe.position.x, guarded)
+	hero.impact(clampf((t - 0.5) / 0.42, 0, 1), guarded)
+
+func _restore_pose() -> void:
 	fx.hide()
-	foe.rotation.x = 0
-	playback = null
+	foe.position.x = 2.0
+	foe.recover()
 	hero.position.x = -2.0
 	hero.recover()
+
+func _finish_playback(action: String) -> void:
+	_restore_pose()
+	playback = null
 	if measuring:
 		if not fps.completed():
 			_play("heavyClaw" if action == "magic" else "magic")
@@ -483,19 +533,16 @@ func detach_battle() -> void:
 	pending_action = ""
 	if playback != null:
 		playback.kill()
-		foe.rotation.x = 0
 		measuring = false
-		fx.hide()
 		playback = null
-	hero.recover()
-	hero.position.x = -2.0
+	_restore_pose()
 	remote.clear()
 	hero_hp = 100
 	foe_hp = 100
 	buckler.visible = equipment.button_pressed
 	busy = false
 	active = false
-	_refresh("Disconnected | Select ST01 for local preview")
+	_refresh("Disconnected | Select stage for local preview")
 
 func _preview_time() -> void:
 	if not active or busy or not remote.is_empty() or hero_hp <= 0 or foe_hp <= 0:

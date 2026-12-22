@@ -154,3 +154,33 @@ func sample(t: float, action: String) -> void:
 			band.rotation = Vector3(t * TAU + i, t * PI, i * 0.65)
 		band.scale = Vector3.ONE * radius
 		band.material_override.albedo_color = Color(tint, intensity * 0.86)
+
+# Violet charge contracts around the fist, then breaks into crossed blades.
+func enemy(t: float, attacker_x: float, guarded: bool) -> void:
+	var tint := Color("#c181ff")
+	var hit := smoothstep(0.34, 0.5, t)
+	position = Vector3(lerpf(attacker_x - 0.36, -1.72, hit), 1.2, 0)
+	visible = t > 0 and t < 0.98
+	orb.visible = false
+	tail.visible = false
+	shield.visible = guarded and t > 0.32 and t < 0.86
+	shield.scale = Vector3.ONE
+	shield.material_override.albedo_color = Color("#ffd187", 0.36)
+	for i in ribbons.size():
+		var band := ribbons[i]
+		band.visible = i < (1 if low else 3) and t < 0.51
+		band.rotation = Vector3(t * TAU, i * 1.1, PI / 2)
+		band.scale = Vector3.ONE * (0.72 - t + i * 0.06)
+		band.material_override.albedo_color = Color(tint, smoothstep(0, 0.24, t))
+	var arc := sin(PI * clampf((t - 0.4) / 0.37, 0, 1))
+	for i in cuts.size():
+		var blade := cuts[i]
+		blade.visible = arc > 0.01
+		blade.position = Vector3(0, -0.22, 0.32)
+		blade.rotation = Vector3(0, -0.54, 0.84 if i == 0 else -0.84)
+		blade.scale = Vector3.ONE * (0.3 + arc)
+		blade.material_override.albedo_color = Color(tint, arc)
+	flash.visible = not low
+	flash.light_color = tint
+	flash.light_energy = 4.0 * arc
+	_sparks((t - 0.5) / 0.46, Color("#ffd187") if guarded else tint)

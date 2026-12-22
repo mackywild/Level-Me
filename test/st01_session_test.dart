@@ -9,6 +9,24 @@ import 'package:level_me/services/st01_channel.dart';
 import 'package:level_me/world/world_catalog.dart';
 
 void main() {
+  test('A cleared battle object does not imply victory', () async {
+    WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
+    final dir = await Directory.systemTemp.createTemp('defeat-');
+    addTearDown(() => dir.delete(recursive: true));
+    final app = AppController(LocalStore(directory: dir));
+    addTearDown(app.dispose);
+    await app.initialize();
+    await app.startWorldBattle('p01_main');
+    app.state.world.hp = 1;
+    final view = St01Session.attach(app, 'defeat');
+    final before = view.snapshot();
+    expect(before.containsKey('won'), isFalse);
+    final result = await view.submit({...before, 'command': 'guard', 'request': 1});
+    expect(result['ended'], true);
+    expect(result['won'], false);
+    expect(result['enemyHp'], 0);
+  });
+
   test('Main battles keep their encounter across reconnect and victory', () async {
     WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
     final dir = await Directory.systemTemp.createTemp('main-battles-');
@@ -32,6 +50,7 @@ void main() {
         ...next, 'command': 'claw', 'request': 1,
       })) as Map;
       expect(result['ended'], true);
+      expect(result['won'], true);
       expect(result['encounter'], id);
     }
     await app.startWorldBattle('p02_hunt');

@@ -53,3 +53,9 @@ Godot 4.5.1 desktop captures with simulated Android battle data. The hero wears 
 - [ST03 Night Predator](../../docs/images/st03-rooftop.png) overlooks a moonlit skyline.
 
 Baldo and Gilbert are original provisional Blender 4.3.2 models with 11 bones each. The images use mock Android snapshots in desktop Godot. The scenery is generated on first selection and reused. In standalone mode, Guard previews Baldo’s two-handed slam or Gilbert’s ranged twin blades. On Android the counter plays only on a net drop in hero HP in the accepted result. The current snapshot cannot distinguish a fully absorbed hit from no hit, or other sources of HP loss. No extra turn or damage is submitted.
+
+### Battle camera
+
+Start a preview or attach on turn one to see the named opponent. Any battle command skips the opening camera move. Later turns resume at the normal angle. Low power disables hit zoom and shake. Gold and red numbers show net enemy and player HP lost respectively, capped at remaining HP. Twin Claw shows one total at the second impact. Skill-only previews and the benchmark do not invent HP changes.
+
+On completion the Flutter snapshot includes a boolean `won` derived from main encounter clearance. A defeated player's last attack has no remaining enemy HP in the snapshot, so no enemy damage number is inferred. Reset or detach clears the shot and floating numbers.

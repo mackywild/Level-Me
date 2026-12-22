@@ -17,6 +17,7 @@ const MODELS := [preload("res://trial.glb"), preload("res://baldo.glb"), preload
 const NAMES := ["Trial", "Baldo", "Gilbert"]
 var foe := Fighter.new()
 var opponent := 0
+var camera := preload("res://battle_camera.gd").new()
 var status: Label
 var attack_button: Button
 var guard_button: Button
@@ -65,12 +66,7 @@ func _ready() -> void:
 	light.directional_shadow_max_distance = 22
 	light.shadow_enabled = true
 	add_child(light)
-	var camera := Camera3D.new()
-	camera.fov = 38
 	add_child(camera)
-	camera.position = Vector3(-4.1, 2.75, 6.85)
-	camera.look_at(Vector3(0, 0.96, 0))
-	camera.current = true
 	var stage := preload("res://st01.glb").instantiate()
 	stage.name = "ST01"
 	add_child(stage)
@@ -99,6 +95,7 @@ func _ready() -> void:
 	add_child(timeout)
 	var ui := CanvasLayer.new()
 	add_child(ui)
+	camera.setup(ui)
 	var footer := CenterContainer.new()
 	ui.add_child(footer)
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -270,14 +267,17 @@ func _button(parent: Container, caption: String, action: Callable) -> Button:
 	return button
 
 func _refresh(message: String) -> void:
-	status.text = "HP %d   |   Enemy HP %d\n%s" % [hero_hp, foe_hp, message]
+	if remote.get("ended", false):
+		status.text = message
+	else:
+		status.text = "HP %d   |   Enemy HP %d\n%s" % [hero_hp, foe_hp, message]
 	hero.visible = active
 	foe.visible = active
 	fps.visible = active
 	measure.visible = active
 	measure.disabled = busy or hero_hp <= 0 or foe_hp <= 0
 	quality.disabled = busy
-	controls.visible = active
+	controls.visible = active and not remote.get("ended", false)
 	equipment.visible = not active
 	effects.visible = active and remote.is_empty()
 	effect_button.visible = effects.visible
@@ -337,6 +337,7 @@ func _back_to_stages() -> void:
 	if not active or busy or not remote.is_empty():
 		return
 	active = false
+	camera.clear_view()
 	_refresh("Select stage - visual preview only")
 
 func _attack() -> void:
@@ -345,13 +346,13 @@ func _attack() -> void:
 	if not remote.is_empty():
 		_send_command("claw")
 		return
+	camera.rest()
 	busy = true
 	_refresh("Attack animation")
-	await hero.strike(foe)
+	await hero.strike(foe, camera.impact.bind(1, mini(25, foe_hp), quality.button_pressed))
 	foe_hp = maxi(0, foe_hp - 25)
 	if foe_hp == 0:
-		foe.finish(false)
-		hero.finish(true)
+		_finish_battle(true)
 	else:
 		await _counter(false)
 	busy = false
@@ -363,6 +364,7 @@ func _guard() -> void:
 	if not remote.is_empty():
 		_send_command("guard")
 		return
+	camera.rest()
 	busy = true
 	_refresh("Guard animation")
 	hero.guard()
@@ -372,14 +374,18 @@ func _guard() -> void:
 
 func _counter(guarded: bool) -> void:
 	playback = create_tween()
-	_queue_counter(guarded)
+	_queue_counter(guarded, mini(hero_hp, 4 if guarded else 12))
 	await playback.finished
 	playback = null
 	_restore_pose()
 	hero_hp = maxi(0, hero_hp - (4 if guarded else 12))
 	if hero_hp == 0:
-		hero.finish(false)
-		foe.finish(true)
+		_finish_battle(false)
+
+func _finish_battle(won: bool) -> void:
+	hero.finish(won)
+	foe.finish(not won)
+	camera.result(won)
 
 func _reset() -> void:
 	if not active or busy or not remote.is_empty():
@@ -389,6 +395,7 @@ func _reset() -> void:
 	foe_hp = 100
 	hero.recover()
 	foe.recover()
+	camera.reveal(NAMES[opponent])
 	_refresh("Training  /  No save")
 
 # Host entry points. Never run preview damage, reset or rewards while attached.
@@ -407,6 +414,8 @@ func attach_battle(snapshot: Dictionary) -> bool:
 	foe.recover()
 	hero_hp = remote.hp
 	foe_hp = remote.enemyHp
+	if remote.turn == 1:
+		camera.reveal(NAMES[opponent])
 	_refresh("ST%02d | Turn %d" % [opponent + 1, remote.turn])
 	return true
 
@@ -422,11 +431,12 @@ func _valid_snapshot(data: Dictionary) -> bool:
 		if data.has(key) and typeof(data[key]) != TYPE_STRING:
 			return false
 	if data.ended:
-		return data.turn == 0 and data.enemyHp == 0
+		return data.turn == 0 and data.enemyHp == 0 and typeof(data.get("won")) == TYPE_BOOL
 	return data.turn > 0 and data.hp > 0 and data.enemyHp > 0
 
 func _send_command(action: String) -> void:
 	pending_action = action
+	camera.rest()
 	busy = true
 	_refresh("Awaiting battle result")
 	timeout.start(10.0)
@@ -444,17 +454,20 @@ func receive_result(snapshot: Dictionary) -> bool:
 			return false
 	if snapshot.request != remote.request + 1 or (not snapshot.ended and snapshot.turn != remote.turn + 1):
 		return false
-	var counter: bool = snapshot.hp < hero_hp
-	var landed: bool = not snapshot.ended and snapshot.enemyHp < foe_hp and pending_action != "guard"
+	var received := maxi(0, hero_hp - snapshot.hp)
+	# A loss clears the battle. Its zero enemyHp is a sentinel, not a hit.
+	var dealt := 0
+	if pending_action != "guard" and (not snapshot.ended or snapshot.won):
+		dealt = maxi(0, foe_hp - snapshot.enemyHp)
 	timeout.stop()
 	remote = snapshot.duplicate()
 	hero_hp = remote.hp
 	foe_hp = remote.enemyHp
 	var action := pending_action
 	pending_action = ""
-	_refresh("Battle ended" if remote.ended else "ST%02d | Turn %d" % [opponent + 1, remote.turn])
+	_refresh("Final turn" if remote.ended else "ST%02d | Turn %d" % [opponent + 1, remote.turn])
 	# Commit the authoritative numbers before visual playback. Detaching cancels only the pose.
-	_play(action, landed, counter)
+	_play(action, dealt, received)
 	return true
 
 # Use the same visual path without dispatching game commands or consuming resources.
@@ -462,6 +475,7 @@ func _measure() -> void:
 	if not active or busy or measure.disabled:
 		return
 	measuring = true
+	camera.rest()
 	busy = true
 	fps.restart(quality.button_pressed)
 	_refresh("FX test  /  No resources used")
@@ -473,11 +487,12 @@ func _skill(action: String) -> void:
 	if not remote.is_empty():
 		_send_command(action)
 		return
+	camera.rest()
 	busy = true
 	_refresh("Skill preview | HP unchanged")
 	_play(action)
 
-func _play(action: String, landed := true, counter := false) -> void:
+func _play(action: String, dealt := 0, received := 0) -> void:
 	hero.settled = true
 	playback = create_tween()
 	var duration := 0.9 if action in ["magic", "heavyClaw"] else 0.55
@@ -487,7 +502,7 @@ func _play(action: String, landed := true, counter := false) -> void:
 	playback.parallel().tween_method(func(t: float):
 		if action == "guard":
 			return
-		if landed:
+		if dealt > 0 or remote.is_empty() or measuring:
 			var hit_time := fx.impact_time(action, t)
 			foe.impact(clampf((t - hit_time) / 0.30, 0, 1), false)
 		var double := action == "heavyClaw"
@@ -501,12 +516,16 @@ func _play(action: String, landed := true, counter := false) -> void:
 		var peak := 0.22 if action == "magic" else fx.impact_time(action, end)
 		hero.swing(remap(t, start, peak, 0, 0.5) if t < peak else remap(t, peak, end, 0.5, 1))
 	, 0.0, 1.0, duration)
-	if counter:
-		_queue_counter(action == "guard")
+	if dealt > 0:
+		var delay := duration * fx.impact_time(action, 1.0)
+		playback.parallel().tween_callback(camera.impact.bind(1, dealt, quality.button_pressed)).set_delay(delay)
+	if received > 0:
+		_queue_counter(action == "guard", received)
 	playback.tween_callback(_finish_playback.bind(action))
 
-func _queue_counter(guarded: bool) -> void:
+func _queue_counter(guarded: bool, amount: int) -> void:
 	playback.tween_method(_enemy_attack.bind(guarded), 0.0, 1.0, 0.82)
+	playback.parallel().tween_callback(camera.impact.bind(-1, amount, quality.button_pressed)).set_delay(0.41)
 
 func _enemy_attack(t: float, guarded: bool) -> void:
 	hero.position.x = -2.0
@@ -543,7 +562,11 @@ func _finish_playback(action: String) -> void:
 	if remote.is_empty():
 		_refresh("Preview complete")
 		return
-	_refresh("Battle ended" if remote.ended else "ST%02d | Turn %d" % [opponent + 1, remote.turn])
+	if remote.ended:
+		_finish_battle(remote.won)
+		_refresh("Victory" if remote.won else "Defeat")
+	else:
+		_refresh("ST%02d | Turn %d" % [opponent + 1, remote.turn])
 
 func detach_battle() -> void:
 	if bridge != null:
@@ -564,11 +587,13 @@ func detach_battle() -> void:
 	buckler.visible = equipment.button_pressed
 	busy = false
 	active = false
+	camera.clear_view()
 	_refresh("Disconnected | Select stage for local preview")
 
 func _preview_time() -> void:
 	if not active or busy or not remote.is_empty() or hero_hp <= 0 or foe_hp <= 0:
 		return
+	camera.rest()
 	busy = true
 	var mode := effects.selected
 	_refresh(effects.get_item_text(mode) + " | FX only")

@@ -28,6 +28,15 @@ class BattleActivity : GodotActivity() {
         if (state != null || host?.binder?.isBinderAlive != true) finish()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        // Godot 4.5 keeps its native engine and plugin registry for the lifetime
+        // of the process. Never reuse a Bridge bound to the previous Activity.
+        if (isFinishing && packageManager.getActivityInfo(componentName, 0).processName == "$packageName:st01") {
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         setResult(RESULT_OK)

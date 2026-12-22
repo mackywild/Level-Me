@@ -13,11 +13,11 @@ The GitHub workflow runs these checks on the pinned preview version. Headless te
 
 Contract selector: normal and three temporary colors. Changes eye color, hair strip, right-claw accent and armor strip on the skinned hero preview. No actual demon identity, pupil geometry, save or gameplay changes. Selection is locked during combat.
 
-ST01 uses `st01.glb` v1, an original procedural arena built for this project in Blender 4.3.2. No external textures or models. The arena is centered at the origin with a 5.5 m floor radius and pillars on the far side of the camera view. Import before running the smoke test. Android performance and final art approval are pending.
+ST01 uses `st01.glb` v2, an original procedural arena built for this project in Blender 4.3.2. No external textures or models. The arena is centered at the origin with a 5.5 m floor radius and pillars on the far side of the camera view. Import before running the smoke test. Android performance and final art approval are pending.
 
 ## ST01 character prototypes
 
-`hero.glb` and `trial.glb` v1 are original Blender 4.3.2 meshes with 11 rigidly weighted bones each. The hero uses the supplied design sheet as visual reference. The enemy design is provisional. No external textures, photographs or third-party meshes are bundled. These are motion tests with procedural poses in `fighter.gd`. Use the stage menu to equip the preview shield and choose rendering quality. Preview FX animates a time skill without consuming a turn.
+`hero.glb` and `trial.glb` v2 are original Blender 4.3.2 meshes with 11 rigidly weighted bones each. The hero uses the supplied design sheet as visual reference. The enemy design is provisional. No external textures, photographs or third-party meshes are bundled. These are motion tests with procedural poses in `fighter.gd`. Use the stage menu to equip the preview shield and choose rendering quality. Preview FX animates a time skill without consuming a turn.
 
 ## Android host
 
@@ -40,3 +40,9 @@ For desktop regression comparisons, import the project then run from the reposit
 ```sh
 godot --path prototypes/level-me-3d --resolution 960x540 --script "$PWD/tool/st01/benchmark.gd"
 ```
+
+### ST01 art preview
+
+[Ruined sanctuary](../../docs/images/st01-sanctuary.png) · [Second claw strike](../../docs/images/st01-claw.png)
+
+Godot 4.5.1 desktop captures with simulated Android battle data. The hero wears a torn mantle and layered right gauntlet. The trial guardian has a horned helm and glowing visor. Twin Claw uses two timed cuts, Arc Bolt trails light until impact, and Guard projects a hexagonal shield. The same effect nodes are reused across turns. Low power reduces the spark count from 20 to 8 and disables the flash light.

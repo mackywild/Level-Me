@@ -52,7 +52,25 @@ func _run() -> void:
 		var skin := fighter.rig.get_child(0) as MeshInstance3D
 		if not _require(skin.skin != null and fighter.rig.get_bone_count() == 11, "Skinned preview rig"):
 			return
+	var fx = scene.fx
+	var parts: int = fx.get_child_count()
+	fx.sample(0.4, "heavyClaw")
+	if not _require(fx.cuts[0].visible and not fx.cuts[1].visible and fx.burst.visible, "First slash"):
+		return
+	fx.sample(0.76, "heavyClaw")
+	if not _require(not fx.cuts[0].visible and fx.cuts[1].visible and fx.burst.visible, "Second slash"):
+		return
+	fx.sample(0.4, "magic")
+	if not _require(fx.tail.visible and fx.orb.visible and not fx.cuts[1].visible, "Arc Bolt flight"):
+		return
+	fx.sample(0.55, "guard")
+	if not _require(fx.shield.visible and not fx.tail.visible and fx.burst.multimesh.visible_instance_count == 20, "Guard"):
+		return
 	scene.quality.button_pressed = true
+	fx.sample(0.8, "magic")
+	if not _require(fx.burst.visible and fx.burst.multimesh.visible_instance_count == 8 and not fx.flash.visible and not fx.shield.visible and fx.get_child_count() == parts, "Low power impact reuses FX"):
+		return
+	fx.hide()
 	if not _require(is_equal_approx(root.scaling_3d_scale, 0.75), "Low power renders at reduced resolution"):
 		return
 	scene.quality.button_pressed = false

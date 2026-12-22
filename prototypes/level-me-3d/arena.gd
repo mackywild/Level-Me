@@ -446,7 +446,7 @@ func _play(action: String, landed := true) -> void:
 		if action == "guard":
 			return
 		if landed:
-			var hit_time := 0.68 if action == "magic" else 0.32
+			var hit_time := fx.impact_time(action, t)
 			foe.impact(clampf((t - hit_time) / 0.30, 0, 1), false)
 		if action == "magic":
 			hero.swing(t * 0.72)

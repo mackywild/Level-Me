@@ -9,6 +9,35 @@ import 'package:level_me/services/st01_channel.dart';
 import 'package:level_me/world/world_catalog.dart';
 
 void main() {
+  test('Main battles keep their encounter across reconnect and victory', () async {
+    WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());
+    final dir = await Directory.systemTemp.createTemp('main-battles-');
+    addTearDown(() => dir.delete(recursive: true));
+    final app = AppController(LocalStore(directory: dir));
+    addTearDown(app.dispose);
+    await app.initialize();
+    final host = St01Channel(app);
+    for (final id in ['p01_main', 'p02_main', 'p03_main']) {
+      await app.startWorldBattle(id);
+      final first = await host.handle(const MethodCall('attach')) as Map;
+      expect(first['encounter'], id);
+      final guard = await host.handle(MethodCall('command', {
+        ...first, 'command': 'guard', 'request': 1,
+      })) as Map;
+      expect(guard['encounter'], id);
+      final next = await host.handle(const MethodCall('attach')) as Map;
+      expect(next['turn'], guard['turn']);
+      expect(next['encounter'], id);
+      final result = await host.handle(MethodCall('command', {
+        ...next, 'command': 'claw', 'request': 1,
+      })) as Map;
+      expect(result['ended'], true);
+      expect(result['encounter'], id);
+    }
+    await app.startWorldBattle('p02_hunt');
+    expect(() => St01Session.attach(app, 'free'), throwsStateError);
+  });
+
   for (final action in ['heavyClaw', 'magic']) {
     test('ST01 commits $action once and reports its resource cost', () async {
       WorldCatalog.loadJson(File(WorldCatalog.assetPath).readAsStringSync());

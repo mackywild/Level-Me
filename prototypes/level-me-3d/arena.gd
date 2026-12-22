@@ -1,5 +1,5 @@
 extends Node3D
-## Standalone preview or host-driven ST01. No direct save I/O.
+## Standalone preview or host-driven main encounters. No direct save I/O.
 signal command_requested(input: Dictionary)
 var bridge: Object
 var remote: Dictionary = {}
@@ -12,7 +12,11 @@ var effects := OptionButton.new()
 var effect_button: Button
 const Fighter = preload("res://fighter.gd")
 var hero := Fighter.new()
+const ENCOUNTERS := ["p01_main", "p02_main", "p03_main"]
+const MODELS := [preload("res://trial.glb"), preload("res://baldo.glb"), preload("res://gilbert.glb")]
+const NAMES := ["Trial", "Baldo", "Gilbert"]
 var foe := Fighter.new()
+var opponent := 0
 var status: Label
 var attack_button: Button
 var guard_button: Button
@@ -74,7 +78,7 @@ func _ready() -> void:
 	add_child(hero)
 	add_child(foe)
 	hero.setup(preload("res://hero.glb"), -1)
-	foe.setup(preload("res://trial.glb"), 1)
+	foe.setup(MODELS[0], 1)
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(1, 2.7, -2)
 	rim.light_color = Color("#77bbff")
@@ -310,7 +314,14 @@ func _show_stage(index: int) -> void:
 	for stage in stages:
 		if stage != null:
 			stage.visible = stage == stages[index]
-	title.text = stage_select.get_item_text(index).to_upper()
+	if opponent != index:
+		foe.free()
+		foe = Fighter.new()
+		foe.hide()
+		add_child(foe)
+		foe.setup(MODELS[index], 1)
+		opponent = index
+	title.text = stage_select.get_item_text(index).to_upper() + "  /  " + NAMES[index]
 	env.background_color = [Color("#241c33"), Color("#210e16"), Color("#101933")][index]
 	env.fog_light_color = Color("#251e34") if index == 0 else env.background_color
 
@@ -384,8 +395,9 @@ func _reset() -> void:
 func attach_battle(snapshot: Dictionary) -> bool:
 	if active or busy or not _valid_snapshot(snapshot) or snapshot.ended or snapshot.request != 0:
 		return false
-	stage_select.select(0)
-	_show_stage(0)
+	var index := ENCOUNTERS.find(snapshot.encounter)
+	stage_select.select(index)
+	_show_stage(index)
 	remote = snapshot.duplicate()
 	fps.restart(quality.button_pressed)
 	buckler.hide()
@@ -395,10 +407,12 @@ func attach_battle(snapshot: Dictionary) -> bool:
 	foe.recover()
 	hero_hp = remote.hp
 	foe_hp = remote.enemyHp
-	_refresh("ST01 | Turn %d" % remote.turn)
+	_refresh("ST%02d | Turn %d" % [opponent + 1, remote.turn])
 	return true
 
 func _valid_snapshot(data: Dictionary) -> bool:
+	if typeof(data.get("encounter")) != TYPE_STRING or not data.encounter in ENCOUNTERS:
+		return false
 	if typeof(data.get("session")) != TYPE_STRING or data.session.is_empty() or typeof(data.get("ended")) != TYPE_BOOL:
 		return false
 	for key in ["generation", "battle", "turn", "request", "hp", "enemyHp"]:
@@ -425,7 +439,7 @@ func _send_command(action: String) -> void:
 func receive_result(snapshot: Dictionary) -> bool:
 	if remote.is_empty() or pending_action.is_empty() or not _valid_snapshot(snapshot):
 		return false
-	for key in ["session", "generation", "battle"]:
+	for key in ["session", "generation", "battle", "encounter"]:
 		if snapshot[key] != remote[key]:
 			return false
 	if snapshot.request != remote.request + 1 or (not snapshot.ended and snapshot.turn != remote.turn + 1):
@@ -438,7 +452,7 @@ func receive_result(snapshot: Dictionary) -> bool:
 	foe_hp = remote.enemyHp
 	var action := pending_action
 	pending_action = ""
-	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
+	_refresh("Battle ended" if remote.ended else "ST%02d | Turn %d" % [opponent + 1, remote.turn])
 	# Commit the authoritative numbers before visual playback. Detaching cancels only the pose.
 	_play(action, landed, counter)
 	return true
@@ -497,13 +511,21 @@ func _queue_counter(guarded: bool) -> void:
 func _enemy_attack(t: float, guarded: bool) -> void:
 	hero.position.x = -2.0
 	foe.settled = true
-	foe.position.x = 2.0 - 2.95 * foe.step_weight(t)
-	foe.swing(t)
-	fx.enemy(t, foe.position.x, guarded)
+	if opponent == 2:
+		foe.swing(minf(1, t * 1.6))
+		fx.moon_blades(t, guarded)
+	else:
+		foe.position.x = 2.0 - 2.95 * foe.step_weight(t)
+		foe.swing(t)
+		if opponent == 1:
+			foe.hammer(t)
+			fx.shockwave(t, foe.position.x, guarded)
+		else:
+			fx.enemy(t, foe.position.x, guarded)
 	hero.impact(clampf((t - 0.5) / 0.42, 0, 1), guarded)
 
 func _restore_pose() -> void:
-	fx.hide()
+	fx.reset_pose()
 	foe.position.x = 2.0
 	foe.recover()
 	hero.position.x = -2.0
@@ -521,7 +543,7 @@ func _finish_playback(action: String) -> void:
 	if remote.is_empty():
 		_refresh("Preview complete")
 		return
-	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
+	_refresh("Battle ended" if remote.ended else "ST%02d | Turn %d" % [opponent + 1, remote.turn])
 
 func detach_battle() -> void:
 	if bridge != null:

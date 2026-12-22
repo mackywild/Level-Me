@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../services/st01_channel.dart';
+import '../controllers/st01_session.dart';
 import 'package:flutter/material.dart';
 import '../controllers/app_controller.dart';
 import '../world/world_catalog.dart';
@@ -94,7 +95,7 @@ class _WorldScreenState extends State<WorldScreen>{
      const Text('MACKY MYTHOLOGY',style:TextStyle(color:gold,letterSpacing:3,fontSize:11,fontWeight:FontWeight.bold)),
      const SizedBox(height:8),
      Text(b==null?'RED AWAKENING':'BATTLE  /  TURN ${b.turn}',style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:Colors.white)),
-     if (St01Channel.enabled && Platform.isAndroid && b?.encounterId == 'p01_main')
+     if (St01Channel.enabled && Platform.isAndroid && St01Session.encounters.contains(b?.encounterId))
       FilledButton.icon(
        icon: const Icon(Icons.view_in_ar),
        label: const Text('3D戦闘を開く（試作）'),

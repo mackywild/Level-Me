@@ -155,7 +155,32 @@ func _run() -> void:
 	if not _require(scene.hero.rotation.x == 0 and not scene.hero.settled and scene.hero_hp == 100, "Recover after defeat"):
 		return
 	scene._back_to_stages()
-	var initial := {"session":"a", "generation":0, "battle":1, "turn":1, "hp":17, "enemyHp":10, "request":0, "ended":false}
+	var initial := {"encounter":"p01_main", "session":"a", "generation":0, "battle":1, "turn":1, "hp":17, "enemyHp":10, "request":0, "ended":false}
+	for bad in ["p02_hunt", "p04_main", "", 2]:
+		if not _require(not scene.attach_battle(initial.merged({"encounter":bad}, true)), "Reject unsupported encounter"):
+			return
+	for index in [1, 2]:
+		var start := initial.merged({"encounter":scene.ENCOUNTERS[index]}, true)
+		if not _require(scene.attach_battle(start) and scene.stages[index].visible and scene.foe.rig.get_bone_count() == 11, "Attach boss rig"):
+			return
+		var path: String = scene.foe.get_child(0).scene_file_path
+		if not _require(path == ("res://baldo.glb" if index == 1 else "res://gilbert.glb"), "Correct boss model"):
+			return
+		scene._guard()
+		var reply := start.merged({"turn":2, "request":1, "hp":16}, true)
+		if not _require(not scene.receive_result(reply.merged({"encounter":"p01_main"}, true)) and scene.hero_hp == 17, "Reject cross-stage reply"):
+			return
+		if not _require(scene.receive_result(reply), "Accept boss response"):
+			return
+		scene.playback.custom_step(0.55 + 0.82 * 0.61)
+		if index == 1:
+			if not _require(scene.foe.position.x < 0 and fx.ribbons[0].visible and not fx.cuts[0].visible, "Baldo ground impact"):
+				return
+		elif not _require(scene.foe.position.x == 2 and fx.cuts[0].visible and fx.cuts[1].visible, "Gilbert ranged blades"):
+			return
+		scene.detach_battle()
+		if not _require(fx.ribbons[0].position == Vector3.ZERO and fx.orb.position == Vector3.ZERO, "Reset shared effects"):
+			return
 	var sent: Array[Dictionary] = []
 	scene.command_requested.connect(func(input: Dictionary): sent.append(input))
 	scene.stage_select.select(2)
@@ -212,7 +237,7 @@ func _run() -> void:
 	if not _require(scene.playback == null and not scene.busy and scene.hero.position.x == -2.0, "Cancel playback on disconnect"):
 		return
 	var host := AndroidStub.new()
-	var wire := {"session":"mobile", "generation":"0", "battle":"9007199254740993",
+	var wire := {"encounter":"p03_main", "session":"mobile", "generation":"0", "battle":"9007199254740993",
 		"turn":"1", "request":"0", "hp":"17", "enemyHp":"10", "ended":false}
 	wire.magic = "MAG 6"
 	wire.heavyClaw = "Locked"
@@ -220,7 +245,7 @@ func _run() -> void:
 	var panel := VBoxContainer.new()
 	scene.add_child(panel)
 	scene._connect_android(host, panel)
-	if not _require(scene.active and scene.remote.battle == 9007199254740993, "Android 64-bit battle ID"):
+	if not _require(scene.active and scene.opponent == 2 and scene.remote.battle == 9007199254740993, "Android 64-bit battle ID"):
 		return
 	scene._measure()
 	scene._attack()

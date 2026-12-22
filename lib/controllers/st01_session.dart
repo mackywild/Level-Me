@@ -53,6 +53,7 @@ class St01Session {
       'hp': world.hp,
       'enemyHp': battle?.enemyHp ?? 0,
       'ended': battle == null,
+      if (battle == null) 'won': world.cleared.contains(_encounter),
     };
   }
 

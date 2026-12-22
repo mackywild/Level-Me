@@ -149,6 +149,7 @@ func _run() -> void:
 	if not _require(scene.active and scene.busy and scene.hero_hp == 4 and scene.hero.settled, "Commands locked during guard"):
 		return
 	await scene.playback.finished
+	await scene.hero.ending.finished
 	if not _require(scene.hero_hp == 0 and scene.foe_hp == 100 and scene.attack_button.disabled and scene.hero.rotation.x > 1.5, "Defeat pose and command lock"):
 		return
 	scene._reset()
@@ -230,12 +231,33 @@ func _run() -> void:
 	if not _require(scene.attach_battle(resumed), "Reattach after interruption"):
 		return
 	scene._guard()
-	var ended := resumed.merged({"ended":true, "turn":0, "request":1, "enemyHp":0}, true)
+	var ended := resumed.merged({"won":true, "ended":true, "turn":0, "request":1, "enemyHp":0}, true)
 	if not _require(not scene.receive_result(result) and scene.receive_result(ended) and scene.attack_button.disabled, "Old response discarded and end locked"):
 		return
 	scene.detach_battle()
 	if not _require(scene.playback == null and not scene.busy and scene.hero.position.x == -2.0, "Cancel playback on disconnect"):
 		return
+	for won in [true, false]:
+		if not _require(scene.attach_battle(initial) and scene.camera.caption.visible, "First turn boss reveal"):
+			return
+		scene._attack()
+		if not _require(not scene.camera.caption.visible, "Input skips reveal"):
+			return
+		var final := initial.merged({"ended":true, "turn":0, "request":1, "enemyHp":0, "hp":17 if won else 0}, true)
+		if not _require(not scene.receive_result(final), "Require explicit outcome"):
+			return
+		final.won = won
+		if not _require(scene.receive_result(final), "Accept final turn"):
+			return
+		await scene.playback.finished
+		var pop = scene.camera.pops[1 if won else -1]
+		if not _require(pop.visible and pop.text == ("-10" if won else "-17") and not scene.camera.pops[-1 if won else 1].visible, "Damage follows committed HP"):
+			return
+		if not _require(scene.camera.caption.text == ("VICTORY" if won else "DEFEAT") and not scene.controls.visible, "Committed outcome"):
+			return
+		scene.detach_battle()
+		if not _require(not pop.visible and not scene.camera.caption.visible and scene.camera.position == scene.camera.HOME, "Clear interrupted presentation"):
+			return
 	var host := AndroidStub.new()
 	var wire := {"encounter":"p03_main", "session":"mobile", "generation":"0", "battle":"9007199254740993",
 		"turn":"1", "request":"0", "hp":"17", "enemyHp":"10", "ended":false}

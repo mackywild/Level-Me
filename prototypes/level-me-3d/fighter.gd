@@ -3,6 +3,7 @@ extends Node3D
 var rig: Skeleton3D
 var phase := 0.0
 var settled := false
+var ending: Tween
 
 func setup(model: PackedScene, side: int) -> void:
 	var body := model.instantiate() as Node3D
@@ -41,7 +42,7 @@ func swing(t: float) -> void:
 	_bend("LeftLeg", turn * 0.4)
 	_bend("RightLeg", -turn * 0.4)
 
-func strike(target) -> void:
+func strike(target, on_hit: Callable) -> void:
 	settled = true
 	target.settled = true
 	var start := position.x
@@ -51,6 +52,7 @@ func strike(target) -> void:
 		position.x = lerpf(start, target.position.x - 1.05, step_weight(t))
 		target.impact(maxf(0, t * 2 - 1), false)
 	, 0.0, 1.0, 0.62)
+	tween.parallel().tween_callback(on_hit).set_delay(0.31)
 	await tween.finished
 	position.x = start
 	target.recover()
@@ -66,6 +68,9 @@ func impact(t: float, guarded: bool) -> void:
 	rotation.z = -signf(position.x) * sin(PI * t) * (0.09 if guarded else 0.28)
 
 func recover() -> void:
+	if ending != null:
+		ending.kill()
+		ending = null
 	rig.reset_bone_poses()
 	rotation.x = 0
 	rotation.z = 0
@@ -73,14 +78,18 @@ func recover() -> void:
 
 func finish(won: bool) -> void:
 	settled = true
-	if won:
-		_bend("RightArm", 2.7)
-		_bend("RightFore", 0.2)
-		_bend("Head", 0.23)
-	else:
-		_bend("Spine", -0.65)
-		_bend("Head", -0.4)
-		rotation.x = PI / 2
+	ending = create_tween()
+	ending.tween_method(func(t: float):
+		if won:
+			var reach := smoothstep(0.15, 1.0, t)
+			_bend("RightArm", 0.16 + 2.54 * reach, 0.36 * reach)
+			_bend("RightFore", 0.42 - 0.22 * reach)
+			_bend("Head", 0.23 * reach)
+		else:
+			_bend("Spine", -0.65 * t)
+			_bend("Head", -0.4 * t)
+			rotation.x = PI / 2 * t * t
+	, 0.0, 1.0, 0.56)
 
 func add_buckler() -> BoneAttachment3D:
 	var attachment := BoneAttachment3D.new()

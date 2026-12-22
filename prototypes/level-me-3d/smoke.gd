@@ -13,7 +13,26 @@ func _run() -> void:
 	var scene: Node = load("res://arena.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	var stage := scene.get_node_or_null("ST01") as Node3D
+	if not _require(stage != null and stage.is_visible_in_tree(), "ST01 stage loaded"):
+		return
+	var meshes := stage.find_children("*", "MeshInstance3D", true, false)
+	if not _require(not meshes.is_empty(), "ST01 mesh loaded"):
+		return
+	var floor_mesh := meshes[0] as MeshInstance3D
+	if not _require(floor_mesh.mesh != null and floor_mesh.mesh.get_surface_count() > 0 and floor_mesh.is_visible_in_tree(), "ST01 visible geometry"):
+		return
 	if not _require(not scene.active and not scene.hero.visible and scene.stage_select.is_item_disabled(1) and scene.stage_select.is_item_disabled(2), "Initial stage selection / locked assets"):
+		return
+	for fighter in [scene.hero, scene.foe]:
+		var skin := fighter.rig.get_child(0) as MeshInstance3D
+		if not _require(skin.skin != null and fighter.rig.get_bone_count() == 11, "Skinned preview rig"):
+			return
+	scene.quality.button_pressed = true
+	if not _require(is_equal_approx(root.scaling_3d_scale, 0.75), "Low power renders at reduced resolution"):
+		return
+	scene.quality.button_pressed = false
+	if not _require(is_equal_approx(root.scaling_3d_scale, 1.0), "Restore native resolution"):
 		return
 	for index in [1, 2, 3, 0]:
 		scene.contract_select.select(index)
@@ -32,6 +51,7 @@ func _run() -> void:
 	scene._start_stage()
 	if not _require(not scene.active, "Unmade ST02 must not start"):
 		return
+	scene.equipment.button_pressed = true
 	scene.stage_select.select(0)
 	scene._start_stage()
 	if not _require(scene.active and scene.hero.visible and scene.hero_hp == 100 and scene.foe_hp == 100, "ST01 must start a fresh visual preview"):
@@ -39,6 +59,13 @@ func _run() -> void:
 	scene._apply_contract(2)
 	if not _require(scene.eye_material.albedo_color == scene.NORMAL_EYE, "No contract switch during combat"):
 		return
+	if not _require(scene.buckler.is_visible_in_tree(), "Preview equipment attached"):
+		return
+	for mode in range(3):
+		scene.effects.select(mode)
+		await scene._preview_time()
+		if not _require(not scene.busy and scene.hero_hp == 100 and scene.foe_hp == 100 and scene.hero.position.x == -2.0, "FX preserve battle state"):
+			return
 	await scene._guard()
 	if not _require(scene.hero_hp == 96 and scene.foe_hp == 100 and not scene.busy, "Guard preview"):
 		return
@@ -53,7 +80,63 @@ func _run() -> void:
 	if not _require(not scene.active and not scene.hero.visible, "Return to stage selection"):
 		return
 	scene._start_stage()
-	if not _require(scene.hero_hp == 100 and scene.foe_hp == 100 and scene.foe.rotation.z == 0, "New preview reset"):
+	if not _require(scene.hero_hp == 100 and scene.foe_hp == 100 and scene.foe.rotation.x == 0 and not scene.foe.settled, "New preview reset"):
+		return
+	scene.hero_hp = 4
+	scene._guard()
+	scene._attack()
+	scene._reset()
+	scene._back_to_stages()
+	if not _require(scene.active and scene.busy and scene.hero_hp == 4 and scene.hero.settled, "Commands locked during guard"):
+		return
+	await create_timer(0.8).timeout
+	if not _require(scene.hero_hp == 0 and scene.foe_hp == 100 and scene.attack_button.disabled and scene.hero.rotation.x > 1.5, "Defeat pose and command lock"):
+		return
+	scene._reset()
+	if not _require(scene.hero.rotation.x == 0 and not scene.hero.settled and scene.hero_hp == 100, "Recover after defeat"):
+		return
+	scene._back_to_stages()
+	var initial := {"session":"a", "generation":0, "battle":1, "turn":1, "hp":17, "enemyHp":10, "request":0, "ended":false}
+	var sent: Array[Dictionary] = []
+	scene.command_requested.connect(func(input: Dictionary): sent.append(input))
+	if not _require(scene.attach_battle(initial), "Host attach"):
+		return
+	scene._attack()
+	scene._guard()
+	scene._reset()
+	scene._back_to_stages()
+	if not _require(scene.active and scene.busy and sent.size() == 1 and sent[0].command == "claw" and scene.foe_hp == 10, "No local damage or duplicate host commands"):
+		return
+	var result := initial.merged({"turn":2, "request":1, "enemyHp":7}, true)
+	for key in ["session", "generation", "battle", "turn", "request", "hp"]:
+		var wrong := result.duplicate()
+		wrong[key] = "stale" if key == "session" else 99
+		if key == "hp":
+			wrong[key] = -1
+		if not _require(not scene.receive_result(wrong) and scene.busy, "Reject invalid " + key):
+			return
+	if not _require(scene.receive_result(result) and not scene.receive_result(result) and scene.foe_hp == 7, "Apply committed result exactly once"):
+		return
+	scene._guard()
+	if not _require(scene.busy and sent.size() == 1, "Lock input during committed playback"):
+		return
+	await scene.playback.finished
+	scene._guard()
+	if not _require(scene.timeout.time_left > 0 and not scene.buckler.visible, "Host isolated from preview equipment"):
+		return
+	scene.timeout.start(0.02)
+	await create_timer(0.1).timeout
+	if not _require(not scene.active and not scene.busy and scene.remote.is_empty(), "Timeout detaches without local damage"):
+		return
+	var resumed := result.merged({"session":"b", "request":0}, true)
+	if not _require(scene.attach_battle(resumed) and not scene.busy, "Reconnect from committed snapshot"):
+		return
+	scene._guard()
+	var ended := resumed.merged({"ended":true, "turn":0, "request":1, "enemyHp":0}, true)
+	if not _require(not scene.receive_result(result) and scene.receive_result(ended) and scene.attack_button.disabled, "Old response discarded and end locked"):
+		return
+	scene.detach_battle()
+	if not _require(scene.playback == null and not scene.busy and scene.hero.position.x == -2.0, "Cancel playback on disconnect"):
 		return
 	print("3D_SMOKE_OK")
 	quit(0)

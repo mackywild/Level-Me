@@ -1,7 +1,17 @@
 extends Node3D
-## Non-production visual blockout. Local preview values only; no save I/O.
-var hero: Node3D
-var foe: Node3D
+## Standalone preview or host-driven ST01. No direct save I/O.
+signal command_requested(input: Dictionary)
+var remote: Dictionary = {}
+var timeout := Timer.new()
+var pending_action := ""
+var playback: Tween
+var equipment := CheckButton.new()
+var buckler: BoneAttachment3D
+var effects := OptionButton.new()
+var effect_button: Button
+const Fighter = preload("res://fighter.gd")
+var hero := Fighter.new()
+var foe := Fighter.new()
 var status: Label
 var attack_button: Button
 var guard_button: Button
@@ -10,6 +20,9 @@ var hero_hp: int = 100
 var foe_hp: int = 100
 var busy: bool = false
 var active: bool = false
+var quality: CheckButton
+var fps: Label
+var elapsed := 0.0
 var stage_select: OptionButton
 var start_button: Button
 var back_button: Button
@@ -35,24 +48,29 @@ func _ready() -> void:
 	light.shadow_enabled = true
 	add_child(light)
 	var camera := Camera3D.new()
+	camera.fov = 49
 	add_child(camera)
 	camera.position = Vector3(-5.4, 3.6, 7.6)
 	camera.look_at(Vector3(0, 0.8, 0))
 	camera.current = true
-	var floor_mesh := CylinderMesh.new()
-	floor_mesh.top_radius = 5.5
-	floor_mesh.bottom_radius = 5.5
-	floor_mesh.height = 0.3
-	_mesh(self, floor_mesh, Vector3(0, -0.2, 0), Color("#303443"))
-	for i in range(12):
-		var angle: float = TAU * float(i) / 12.0
-		var pillar := BoxMesh.new()
-		pillar.size = Vector3(0.38, 1.8, 0.38)
-		_mesh(self, pillar, Vector3(cos(angle) * 5, 0.85, sin(angle) * 5), Color("#54596d"))
-	hero = _fighter(Vector3(-2, 0, 0), Color("#24232d"), Color("#c33045"))
-	foe = _fighter(Vector3(2, 0, 0), Color("#4b5a70"), Color("#70c1e8"))
-	foe.rotation.y = PI
+	var stage := preload("res://st01.glb").instantiate()
+	stage.name = "ST01"
+	add_child(stage)
+	add_child(hero)
+	add_child(foe)
+	hero.setup(preload("res://hero.glb"), -1)
+	foe.setup(preload("res://trial.glb"), 1)
+	var rim := OmniLight3D.new()
+	rim.position = Vector3(1, 2.7, -2)
+	rim.light_color = Color("#77bbff")
+	rim.omni_range = 7
+	rim.light_energy = 2.8
+	add_child(rim)
 	_build_contract_parts()
+	buckler = hero.add_buckler()
+	timeout.one_shot = true
+	timeout.timeout.connect(detach_battle)
+	add_child(timeout)
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	var margin := MarginContainer.new()
@@ -81,6 +99,19 @@ func _ready() -> void:
 	contract_select.select(0)
 	contract_select.item_selected.connect(_apply_contract)
 	panel.add_child(contract_select)
+	quality = CheckButton.new()
+	quality.text = "Low power"
+	quality.toggled.connect(func(enabled: bool):
+		light.shadow_enabled = not enabled
+		rim.visible = not enabled
+		get_viewport().scaling_3d_scale = 0.75 if enabled else 1.0
+	)
+	panel.add_child(quality)
+	equipment.text = "Bronze buckler (preview)"
+	equipment.toggled.connect(func(enabled: bool): buckler.visible = enabled)
+	panel.add_child(equipment)
+	fps = Label.new()
+	panel.add_child(fps)
 	start_button = _button(panel, "Start preview", _start_stage)
 	status = Label.new()
 	status.add_theme_font_size_override("font_size", 20)
@@ -91,57 +122,32 @@ func _ready() -> void:
 	guard_button = _button(buttons, "Guard", _guard)
 	reset_button = _button(buttons, "Reset", _reset)
 	back_button = _button(buttons, "Stage select", _back_to_stages)
+	var previews := HBoxContainer.new()
+	panel.add_child(previews)
+	for label in ["Time stop", "Rewind", "Acceleration"]:
+		effects.add_item(label)
+	previews.add_child(effects)
+	effect_button = _button(previews, "Preview FX", _preview_time)
 	_refresh("Select ST01 - visual preview only")
 
-func _mesh(parent: Node3D, shape: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = shape
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.65
-	instance.material_override = material
-	parent.add_child(instance)
-	instance.position = at
-	return instance
+func _process(delta: float) -> void:
+	elapsed += delta
+	if elapsed >= 1.0:
+		elapsed = 0
+		fps.text = "%d FPS  |  %s" % [Engine.get_frames_per_second(), "Low" if quality.button_pressed else "Full"]
 
-func _fighter(at: Vector3, armor: Color, accent: Color) -> Node3D:
-	var root := Node3D.new()
-	add_child(root)
-	root.position = at
-	var torso := BoxMesh.new()
-	torso.size = Vector3(0.64, 0.8, 0.36)
-	_mesh(root, torso, Vector3(0, 1.15, 0), armor)
-	var head := SphereMesh.new()
-	head.radius = 0.23
-	head.height = 0.46
-	_mesh(root, head, Vector3(0, 1.85, 0), Color("#b6adb1"))
-	var arm := BoxMesh.new()
-	arm.size = Vector3(0.23, 0.7, 0.23)
-	_mesh(root, arm, Vector3(-0.48, 1.1, 0), accent)
-	_mesh(root, arm, Vector3(0.48, 1.1, 0), armor)
-	var leg := BoxMesh.new()
-	leg.size = Vector3(0.26, 0.65, 0.3)
-	_mesh(root, leg, Vector3(-0.18, 0.35, 0), armor)
-	_mesh(root, leg, Vector3(0.18, 0.35, 0), armor)
-	return root
-
-# Placeholder surfaces only; final GLB will supply authored eyes and materials.
 func _build_contract_parts() -> void:
-	var hair := BoxMesh.new()
-	hair.size = Vector3(0.32, 0.08, 0.26)
-	var armor := BoxMesh.new()
-	armor.size = Vector3(0.28, 0.06, 0.04)
-	var claw := BoxMesh.new()
-	claw.size = Vector3(0.12, 0.32, 0.13)
-	for part in [_mesh(hero, hair, Vector3(0, 2.06, 0), Color("#24232d")), _mesh(hero, armor, Vector3(0, 1.4, 0.2), Color("#24232d")), _mesh(hero, claw, Vector3(-0.48, 0.7, 0), Color("#c33045"))]:
-		contract_parts.append(part.material_override as StandardMaterial3D)
-	var eye := SphereMesh.new()
-	eye.radius = 0.035
-	eye.height = 0.07
-	var left := _mesh(hero, eye, Vector3(-0.085, 1.88, 0.2), NORMAL_EYE)
-	var right := _mesh(hero, eye, Vector3(0.085, 1.88, 0.2), NORMAL_EYE)
-	eye_material = left.material_override as StandardMaterial3D
-	right.material_override = eye_material
+	var mesh := hero.rig.get_child(0) as MeshInstance3D
+	var parts := {}
+	for i in mesh.mesh.get_surface_count():
+		var material := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+		var key := material.resource_name
+		if key in ["HairLight", "Seal", "Claw", "Eye"]:
+			parts[key] = material.duplicate()
+			mesh.set_surface_override_material(i, parts[key])
+	eye_material = parts.Eye
+	contract_parts.assign([parts.HairLight, parts.Seal, parts.Claw])
+	_apply_contract(0)
 
 func _apply_contract(index: int) -> void:
 	if active or busy or index < 0 or index > PREVIEW_COLORS.size():
@@ -169,14 +175,20 @@ func _refresh(message: String) -> void:
 	status.text = "HP %d   |   Enemy HP %d\n%s" % [hero_hp, foe_hp, message]
 	hero.visible = active
 	foe.visible = active
+	quality.visible = not active
+	equipment.visible = not active
+	effects.visible = active and remote.is_empty()
+	effect_button.visible = effects.visible
+	effects.disabled = busy or hero_hp <= 0 or foe_hp <= 0
+	effect_button.disabled = effects.disabled
 	stage_select.visible = not active
 	contract_select.visible = not active
 	contract_select.disabled = active or busy
 	start_button.visible = not active
 	attack_button.visible = active
 	guard_button.visible = active
-	reset_button.visible = active
-	back_button.visible = active
+	reset_button.visible = active and remote.is_empty()
+	back_button.visible = active and remote.is_empty()
 	attack_button.disabled = not active or busy or hero_hp <= 0 or foe_hp <= 0
 	guard_button.disabled = attack_button.disabled
 	reset_button.disabled = not active or busy
@@ -191,7 +203,7 @@ func _start_stage() -> void:
 	_reset()
 
 func _back_to_stages() -> void:
-	if not active or busy:
+	if not active or busy or not remote.is_empty():
 		return
 	active = false
 	_refresh("Select ST01 - visual preview only")
@@ -199,43 +211,174 @@ func _back_to_stages() -> void:
 func _attack() -> void:
 	if not active or busy or hero_hp <= 0 or foe_hp <= 0:
 		return
+	if not remote.is_empty():
+		_send_command("claw")
+		return
 	busy = true
 	_refresh("Attack animation")
-	var tween := create_tween()
-	tween.tween_property(hero, "position:x", -0.3, 0.22)
-	tween.tween_property(hero, "position:x", -2.0, 0.22)
-	await tween.finished
+	await hero.strike(foe, false)
 	foe_hp = maxi(0, foe_hp - 25)
 	if foe_hp == 0:
-		foe.rotation.z = -PI / 2
+		foe.finish(false)
+		hero.finish(true)
 	else:
-		await _counter(12)
+		await _counter(false)
 	busy = false
 	_refresh("Preview victory" if foe_hp == 0 else ("Preview defeat" if hero_hp == 0 else "Attack complete"))
 
 func _guard() -> void:
 	if not active or busy or hero_hp <= 0 or foe_hp <= 0:
 		return
+	if not remote.is_empty():
+		_send_command("guard")
+		return
 	busy = true
 	_refresh("Guard animation")
-	await _counter(4)
+	hero.guard()
+	await _counter(true)
 	busy = false
 	_refresh("Preview defeat" if hero_hp == 0 else "Guard complete")
 
-func _counter(damage: int) -> void:
-	var tween := create_tween()
-	tween.tween_property(foe, "position:x", 0.3, 0.22)
-	tween.tween_property(foe, "position:x", 2.0, 0.22)
-	await tween.finished
-	hero_hp = maxi(0, hero_hp - damage)
+func _counter(guarded: bool) -> void:
+	await foe.strike(hero, guarded)
+	hero_hp = maxi(0, hero_hp - (4 if guarded else 12))
 	if hero_hp == 0:
-		hero.rotation.z = PI / 2
+		hero.finish(false)
+		foe.finish(true)
 
 func _reset() -> void:
-	if not active or busy:
+	if not active or busy or not remote.is_empty():
 		return
 	hero_hp = 100
 	foe_hp = 100
-	hero.rotation.z = 0
-	foe.rotation.z = 0
+	hero.recover()
+	foe.recover()
 	_refresh("Visual blockout")
+
+# Host entry points. Never run preview damage, reset or rewards while attached.
+func attach_battle(snapshot: Dictionary) -> bool:
+	if active or busy or not _valid_snapshot(snapshot) or snapshot.ended or snapshot.request != 0:
+		return false
+	remote = snapshot.duplicate()
+	buckler.hide()
+	_apply_contract(0)
+	active = true
+	hero.recover()
+	foe.recover()
+	hero_hp = remote.hp
+	foe_hp = remote.enemyHp
+	_refresh("ST01 | Turn %d" % remote.turn)
+	return true
+
+func _valid_snapshot(data: Dictionary) -> bool:
+	if typeof(data.get("session")) != TYPE_STRING or data.session.is_empty() or typeof(data.get("ended")) != TYPE_BOOL:
+		return false
+	for key in ["generation", "battle", "turn", "request", "hp", "enemyHp"]:
+		if typeof(data.get(key)) != TYPE_INT or data[key] < 0:
+			return false
+	if data.ended:
+		return data.turn == 0 and data.enemyHp == 0
+	return data.turn > 0 and data.hp > 0 and data.enemyHp > 0
+
+func _send_command(action: String) -> void:
+	pending_action = action
+	busy = true
+	_refresh("Awaiting battle result")
+	timeout.start(10.0)
+	command_requested.emit({
+		"session": remote.session, "generation": remote.generation,
+		"battle": remote.battle, "turn": remote.turn,
+		"request": remote.request + 1, "command": action
+	})
+
+func receive_result(snapshot: Dictionary) -> bool:
+	if remote.is_empty() or pending_action.is_empty() or not _valid_snapshot(snapshot):
+		return false
+	for key in ["session", "generation", "battle"]:
+		if snapshot[key] != remote[key]:
+			return false
+	if snapshot.request != remote.request + 1 or (not snapshot.ended and snapshot.turn != remote.turn + 1):
+		return false
+	timeout.stop()
+	remote = snapshot.duplicate()
+	hero_hp = remote.hp
+	foe_hp = remote.enemyHp
+	var guarded := pending_action == "guard"
+	pending_action = ""
+	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
+	# Commit the authoritative numbers before visual playback. Detaching cancels only the pose.
+	hero.settled = true
+	playback = create_tween()
+	if guarded:
+		hero.guard()
+		playback.tween_interval(0.4)
+	else:
+		playback.tween_method(hero.swing, 0.0, 1.0, 0.52)
+		playback.parallel().tween_method(func(t: float):
+			hero.position.x = -2.0 + sin(PI * t) * 2.95
+		, 0.0, 1.0, 0.52)
+	playback.tween_callback(_finish_playback)
+	return true
+
+func _finish_playback() -> void:
+	playback = null
+	hero.position.x = -2.0
+	hero.recover()
+	busy = false
+	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
+
+func detach_battle() -> void:
+	if remote.is_empty():
+		return
+	timeout.stop()
+	pending_action = ""
+	if playback != null:
+		playback.kill()
+		playback = null
+	hero.recover()
+	hero.position.x = -2.0
+	remote.clear()
+	hero_hp = 100
+	foe_hp = 100
+	buckler.visible = equipment.button_pressed
+	busy = false
+	active = false
+	_refresh("Disconnected | Select ST01 for local preview")
+
+func _preview_time() -> void:
+	if not active or busy or not remote.is_empty() or hero_hp <= 0 or foe_hp <= 0:
+		return
+	busy = true
+	var mode := effects.selected
+	_refresh(effects.get_item_text(mode) + " | FX only")
+	var pulse := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.93
+	ring.outer_radius = 1.0
+	ring.rings = 48
+	ring.ring_segments = 8
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = [Color("#65daff"), Color("#da96ff"), Color("#ffc767")][mode]
+	ring.material = material
+	pulse.mesh = ring
+	add_child(pulse)
+	pulse.position = Vector3(foe.position.x if mode == 0 else hero.position.x, 0.08, 0)
+	var target := foe if mode == 0 else hero
+	target.settled = true
+	var tween := create_tween()
+	var duration := 0.38 if mode == 2 else 1.2
+	tween.tween_method(func(t: float):
+		var progress := 1.0 - t if mode == 1 else t
+		pulse.scale = Vector3.ONE * (0.3 + progress * 1.7)
+		pulse.position.y = 0.08 + sin(t * PI) * 1.5
+		if mode != 0:
+			hero.position.x = -2.0 + sin(t * PI) * 1.4
+			hero.swing(progress)
+	, 0.0, 1.0, duration)
+	await tween.finished
+	pulse.queue_free()
+	hero.position.x = -2.0
+	target.recover()
+	busy = false
+	_refresh("FX complete | HP unchanged")

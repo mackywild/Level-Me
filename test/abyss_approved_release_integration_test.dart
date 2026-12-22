@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:level_me/controllers/app_controller.dart';
 import 'package:level_me/models/app_state.dart';
 import 'package:level_me/services/local_store.dart';
+import 'package:level_me/services/portable_backup.dart';
+import 'package:level_me/services/fe_progress_store.dart';
 import 'package:level_me/world/abyss_approved_skill_catalog.dart';
 import 'package:level_me/world/abyss_approved_economy.dart';
 import 'package:level_me/world/abyss_dismantle.dart';
@@ -174,7 +176,7 @@ void main(){
   final dir=await Directory.systemTemp.createTemp('economy-ex-');addTearDown(()=>dir.delete(recursive:true));
   const attack=ActiveSkillSpec(id:'skill:cap_trial',name:'試験能動攻撃',powerPercent:150,physicalCost:1,cooldown:2);
   final skills=SkillCatalog(const [SkillDefinition(id:'skill:cap_trial',name:'試験能動攻撃',kind:SkillKind.active,execution:attack)]);
-  AppController integrated(LocalStore store)=>AppController(store,skillCatalog:skills,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,exEquipmentPolicy:policy(manualMixed:true),trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
+  AppController integrated(LocalStore store)=>AppController(store,portableBackup:PortableBackup(directory:dir),skillCatalog:skills,equipmentCatalog:catalog,summonCatalog:approved.summon,equipmentSkillMaster:ordinary,relicSkillMaster:relic,exEquipmentPolicy:policy(manualMixed:true),trialEconomy:economy,enhancementScaling:const EnhancementScaling.approved(),equipmentSkillSeedRandom:_FixedRandom(36),clockMs:()=>now);
   final store=_FaultStore(dir),c=integrated(store);addTearDown(c.dispose);await c.initialize();
   c.state.world.gold=100;c.state.world.magicCrystals=30;c.state.inventory.addStack(iron,20);c.state.inventory.addStack(special,1);
   c.state.world.cleared.add('p01_main');await store.save(c.state);
@@ -194,6 +196,10 @@ void main(){
   final b=c.state.world.battle!;
   expect(b.executionVersion,14);expect(c.state.world.approvedEconomyVersion,1);
   final file=File('${dir.path}/${LocalStore.fileName}'),saved=await file.readAsString();
+  final fe=FeProgressStore(directory:dir);
+  await fe.record('integration-question',true);
+  await fe.setFlag('integration-question',true);
+  final portable=await c.exportPortableBackup();
   for(final field in ['exAttacks','relicRecovery']){
    final payload=jsonDecode(saved) as Map<String,dynamic>;
    (payload['world']['battle'] as Map).remove(field);
@@ -227,6 +233,27 @@ void main(){
   await expectLater(reopened.useBattleExSkill(0,b.id,b.turn,expectedGeneration:reopened.restoreGeneration),throwsStateError);
   final again=integrated(LocalStore(directory:dir));addTearDown(again.dispose);await again.initialize();
   expect(again.state.inventory.stacks['item:iron'],1);expect(again.state.world.gold,93);
+  await fe.record('integration-question',false);await fe.setFlag('integration-question',false);
+  final generation=again.restoreGeneration;
+  final malformed=jsonDecode(portable) as Map<String,dynamic>;
+  final player=(malformed['files'] as Map)[PortableBackup.playerName] as Map;
+  (player['world']['battle'] as Map).remove('relicRecovery');
+  final beforeImport=await file.readAsString();
+  await expectLater(again.importPortableBackup(jsonEncode(malformed)),throwsFormatException);
+  expect(await file.readAsString(),beforeImport);expect(again.restoreGeneration,generation);expect(again.ready,true);
+  expect(await fe.load(),{'integration-question':[true,false]});
+  await again.importPortableBackup(portable);
+  expect(again.ready,true);expect(again.restoreGeneration,greaterThan(generation));
+  expect(again.state.world.battle!.toJson(),b.toJson());
+  expect(again.state.world.gold,78);expect(again.state.inventory.stacks['item:iron']??0,0);
+  expect(await fe.load(),{'integration-question':[true]});expect(await fe.loadFlags(),{'integration-question'});
+  await expectLater(again.useBattleExSkill(0,b.id,b.turn,expectedGeneration:generation),throwsStateError);
+  expect(again.state.world.battle!.toJson(),b.toJson());
+  await again.useBattleExSkill(0,b.id,b.turn,expectedGeneration:again.restoreGeneration);
+  expect(again.state.world.battle,isNull);expect(again.state.world.gold,93);
+  expect(again.state.inventory.stacks['item:iron'],1);
+  await expectLater(again.useBattleExSkill(0,b.id,b.turn,expectedGeneration:again.restoreGeneration),throwsStateError);
+  expect(await File('${dir.path}/${PortableBackup.journalName}').exists(),false);
  });
  // Independent SHA256 golden seeds for R relic eq_1, +5.
  // No guaranteed-probability replacement catalog or forged skill history.

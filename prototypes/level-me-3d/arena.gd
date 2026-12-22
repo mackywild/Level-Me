@@ -1,6 +1,7 @@
 extends Node3D
 ## Standalone preview or host-driven ST01. No direct save I/O.
 signal command_requested(input: Dictionary)
+var bridge: Object
 var remote: Dictionary = {}
 var timeout := Timer.new()
 var pending_action := ""
@@ -130,7 +131,41 @@ func _ready() -> void:
 	effect_button = _button(previews, "Preview FX", _preview_time)
 	_refresh("Select ST01 - visual preview only")
 
+	if Engine.has_singleton("LevelBattle"):
+		_connect_android(Engine.get_singleton("LevelBattle"), panel)
+	elif OS.has_feature("android"):
+		# Never present the standalone demo in place of a real battle.
+		get_tree().quit()
+
+func _connect_android(plugin: Object, panel: Container) -> void:
+	bridge = plugin
+	_button(panel, "Back to LEVEL ME", func(): bridge.leave(true))
+	command_requested.connect(func(input: Dictionary):
+		bridge.submitTurn(JSON.stringify(input))
+	)
+	if not attach_battle(_decode_android(bridge.pollSnapshot())):
+		bridge.leave(false)
+
+func _decode_android(text: String) -> Dictionary:
+	if text.is_empty() or text == "error":
+		return {}
+	var data: Variant = JSON.parse_string(text)
+	if not data is Dictionary:
+		return {}
+	for key in ["generation", "battle", "turn", "request", "hp", "enemyHp"]:
+		if typeof(data.get(key)) != TYPE_STRING or not data[key].is_valid_int():
+			return {}
+		var number: int = data[key].to_int()
+		if str(number) != data[key]:
+			return {}
+		data[key] = number
+	return data
+
 func _process(delta: float) -> void:
+	if bridge != null and not pending_action.is_empty():
+		var response: String = bridge.pollSnapshot()
+		if not response.is_empty() and not receive_result(_decode_android(response)):
+			bridge.leave(false)
 	elapsed += delta
 	if elapsed >= 1.0:
 		elapsed = 0
@@ -328,6 +363,9 @@ func _finish_playback() -> void:
 	_refresh("Battle ended" if remote.ended else "ST01 | Turn %d" % remote.turn)
 
 func detach_battle() -> void:
+	if bridge != null:
+		bridge.leave(false)
+		return
 	if remote.is_empty():
 		return
 	timeout.stop()

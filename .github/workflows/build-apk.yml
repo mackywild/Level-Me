@@ -48,6 +48,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release
+      - name: Verify embedded Godot assets and native libraries
+        run: python3 tool/st01/verify_apk.py
       - name: Report APK signing certificate
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"

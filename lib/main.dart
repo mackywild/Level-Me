@@ -21,7 +21,7 @@ Future<void> main() async {
  // DEC-059: the 3D migration uses landscape throughout.
  await SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft,DeviceOrientation.landscapeRight]);
  final controller=AppController(LocalStore(),portableBackup:PortableBackup(),loadAbyssMaster:loadProductionMasters);
- if (Platform.isAndroid && const bool.fromEnvironment("ST01_HOST")) {
+ if (Platform.isAndroid && St01Channel.enabled) {
   St01Channel.channel.setMethodCallHandler(St01Channel(controller).handle);
  }
  runApp(LevelMeApp(controller:controller));

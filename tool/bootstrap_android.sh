@@ -11,3 +11,4 @@ fi
 if [ -f android/app/src/main/AndroidManifest.xml ]; then
   sed -i 's/android:label="level_me"/android:label="LEVEL ME"/' android/app/src/main/AndroidManifest.xml
 fi
+bash tool/st01/install.sh

@@ -16,6 +16,7 @@ func _process(delta: float) -> void:
 		return
 	phase += delta * 2.6
 	var breath := sin(phase)
+	_bend("Head", 0.055 - breath * 0.02)
 	_bend("Spine", -0.08 + breath * 0.025)
 	_bend("RightArm", 0.16 + breath * 0.03)
 	_bend("LeftArm", 0.3 - breath * 0.03)
@@ -25,25 +26,33 @@ func _process(delta: float) -> void:
 func _bend(bone: String, angle: float, twist := 0.0) -> void:
 	rig.set_bone_pose_rotation(rig.find_bone(bone), Quaternion(Vector3.BACK, twist) * Quaternion(Vector3.RIGHT, angle))
 
-func swing(t: float) -> void:
-	var arc := sin(t * PI)
-	_bend("RightArm", 0.16 + arc * 1.55, arc * 0.38)
-	_bend("RightFore", 0.42 - arc * 0.35)
-	_bend("LeftArm", 0.3 - arc * 0.8)
-	_bend("Spine", -0.08 - arc * 0.22, arc * 0.45)
-	_bend("LeftLeg", arc * 0.4)
-	_bend("RightLeg", -arc * 0.4)
+func step_weight(t: float) -> float:
+	return smoothstep(0.12, 0.43, t) - smoothstep(0.66, 1.0, t)
 
-func strike(target, guarded: bool) -> void:
+func swing(t: float) -> void:
+	var wind := smoothstep(0.0, 0.24, t) - smoothstep(0.24, 0.46, t)
+	var reach := smoothstep(0.24, 0.49, t) - smoothstep(0.56, 1.0, t)
+	var turn := reach - 0.55 * wind
+	_bend("RightArm", 0.16 + reach * 1.55 - wind * 0.42, turn * 0.38)
+	_bend("RightFore", 0.42 + wind * 0.86 - reach * 0.35)
+	_bend("LeftArm", 0.3 - turn * 0.8)
+	_bend("Spine", -0.08 - reach * 0.22 + wind * 0.14, turn * 0.45)
+	_bend("Head", 0.055 + turn * 0.16)
+	_bend("LeftLeg", turn * 0.4)
+	_bend("RightLeg", -turn * 0.4)
+
+func strike(target) -> void:
 	settled = true
+	target.settled = true
 	var start := position.x
 	var tween := create_tween()
-	tween.tween_method(swing, 0.0, 1.0, 0.52)
-	tween.parallel().tween_property(self, "position:x", target.position.x + signf(start) * 1.05, 0.26).set_trans(Tween.TRANS_SINE)
-	target.settled = true
-	tween.parallel().tween_method(target.impact.bind(guarded), 0.0, 1.0, 0.26).set_delay(0.26)
-	tween.parallel().tween_property(self, "position:x", start, 0.26).set_delay(0.26)
+	tween.tween_method(func(t: float):
+		swing(t)
+		position.x = lerpf(start, target.position.x - 1.05, step_weight(t))
+		target.impact(maxf(0, t * 2 - 1), false)
+	, 0.0, 1.0, 0.62)
 	await tween.finished
+	position.x = start
 	target.recover()
 	recover()
 
@@ -54,11 +63,12 @@ func guard() -> void:
 		_bend(side + "Fore", 1.72, 0.46 if side == "Right" else -0.46)
 
 func impact(t: float, guarded: bool) -> void:
-	rotation.x = sin(PI * t) * (0.09 if guarded else 0.34)
+	rotation.z = -signf(position.x) * sin(PI * t) * (0.09 if guarded else 0.28)
 
 func recover() -> void:
 	rig.reset_bone_poses()
 	rotation.x = 0
+	rotation.z = 0
 	settled = false
 
 func finish(won: bool) -> void:

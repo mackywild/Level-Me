@@ -1,4 +1,20 @@
 extends SceneTree
+class AndroidStub:
+	var snapshot := ""
+	var turn := ""
+	var exited := false
+
+	func pollSnapshot() -> String:
+		var result := snapshot
+		snapshot = ""
+		return result
+
+	func submitTurn(text: String) -> void:
+		turn = text
+
+	func leave(_ok: bool) -> void:
+		exited = true
+
 ## Fails explicitly rather than depending on debug-only assertions.
 func _initialize() -> void:
 	call_deferred("_run")
@@ -137,6 +153,26 @@ func _run() -> void:
 		return
 	scene.detach_battle()
 	if not _require(scene.playback == null and not scene.busy and scene.hero.position.x == -2.0, "Cancel playback on disconnect"):
+		return
+	var host := AndroidStub.new()
+	var wire := {"session":"mobile", "generation":"0", "battle":"9007199254740993",
+		"turn":"1", "request":"0", "hp":"17", "enemyHp":"10", "ended":false}
+	host.snapshot = JSON.stringify(wire)
+	var panel := VBoxContainer.new()
+	scene.add_child(panel)
+	scene._connect_android(host, panel)
+	if not _require(scene.active and scene.remote.battle == 9007199254740993, "Android 64-bit battle ID"):
+		return
+	scene._attack()
+	if not _require(host.turn.contains("9007199254740993") and scene.foe_hp == 10, "Forward exact ID, wait for host"):
+		return
+	host.snapshot = JSON.stringify(wire.merged({"turn":"2","request":"1","enemyHp":"8"}, true))
+	await process_frame
+	await process_frame
+	if not _require(scene.foe_hp == 8 and not host.exited, "Android snapshot playback"):
+		return
+	panel.get_child(0).pressed.emit()
+	if not _require(host.exited, "Back button closes host"):
 		return
 	print("3D_SMOKE_OK")
 	quit(0)

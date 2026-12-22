@@ -9,6 +9,7 @@ import '../controllers/st01_session.dart';
 class St01Channel {
   St01Channel(this._app);
 
+  static const enabled = bool.fromEnvironment("ST01_HOST", defaultValue: true);
   static const channel = MethodChannel('com.mackywild.level_me/st01');
   final AppController _app;
   St01Session? _view;

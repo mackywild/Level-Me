@@ -1,3 +1,5 @@
+import 'dart:io';
+import '../services/st01_channel.dart';
 import 'package:flutter/material.dart';
 import '../controllers/app_controller.dart';
 import '../world/world_catalog.dart';
@@ -92,6 +94,18 @@ class _WorldScreenState extends State<WorldScreen>{
      const Text('MACKY MYTHOLOGY',style:TextStyle(color:gold,letterSpacing:3,fontSize:11,fontWeight:FontWeight.bold)),
      const SizedBox(height:8),
      Text(b==null?'RED AWAKENING':'BATTLE  /  TURN ${b.turn}',style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:Colors.white)),
+     if (St01Channel.enabled && Platform.isAndroid && b?.encounterId == 'p01_main')
+      FilledButton.icon(
+       icon: const Icon(Icons.view_in_ar),
+       label: const Text('3D戦闘を開く（試作）'),
+       onPressed: busy ? null : () => run(() async {
+        try {
+         await St01Channel.channel.invokeMethod<void>('open');
+        } catch (_) {
+         throw StateError('3D戦闘に接続できません。通常画面で戦闘を続けられます。');
+        }
+       }),
+      ),
      const Text('序章 — 紅き覚醒',style:TextStyle(color:Color(0xffd8aab7))),
      const SizedBox(height:12),
      Text('寿命  ${w.lifespan} 日',style:const TextStyle(fontSize:19,color:gold,fontWeight:FontWeight.bold)),
